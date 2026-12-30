@@ -1,0 +1,12 @@
+/node_modules
+/.next
+/out
+/.vercel
+/.taste-skill
+/supabase/.temp
+/supabase/.branches
+/.env*
+!/.env.example
+*.log
+*.tsbuildinfo
+next-env.d.ts
