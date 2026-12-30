@@ -13,7 +13,7 @@ export default function ParentDashboardLayout({ children }: { children: ReactNod
         <Brand />
         <nav aria-label="Parent dashboard" className="parent-nav">
           <a href="#overview"><LayoutDashboard size={19} aria-hidden /> Overview</a>
-          <a href="#limits"><ShieldCheck size={19} aria-hidden /> Limits</a>
+          <a href="#limits"><ShieldCheck size={19} aria-hidden /> Key</a>
           <a href="#activity"><Activity size={19} aria-hidden /> Activity</a>
         </nav>
         <div className="parent-sidebar-footer">

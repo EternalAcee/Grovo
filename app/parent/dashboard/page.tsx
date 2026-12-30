@@ -1,26 +1,43 @@
-import { ArrowDownRight, Banknote, CircleDollarSign, ShieldCheck } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowDownRight, Banknote, CircleDollarSign, KeyRound, ShieldCheck } from 'lucide-react';
 import { Activity, DashboardUnavailable, RequestStatus } from '@/components/dashboard-parts';
 import { MotionGroup, MotionItem } from '@/components/motion';
-import { loadDashboard, money } from '@/lib/dashboard';
+import { CreateChildSpace, SetChildKey } from '@/components/parent-setup';
+import { loadParentDashboard, money } from '@/lib/dashboard';
+import { isSpaceId, readDemoSession } from '@/lib/demo-session';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ParentDashboard() {
-  const data = await loadDashboard();
+export default async function ParentDashboard({ searchParams }: { searchParams: { space?: string } }) {
+  const selectedId = isSpaceId(searchParams.space) ? searchParams.space.toLowerCase() : undefined;
+  const data = await loadParentDashboard(readDemoSession(), selectedId);
   if (!data) return <DashboardUnavailable role="parent" />;
 
-  const { child, key, requests, space, transactions } = data;
+  const { child, children, key, requests, space, transactions } = data;
   const pending = requests.filter((request) => request.status === 'pending');
 
   return (
     <main id="main-content" className="dashboard-main parent-main">
       <MotionGroup>
-        <MotionItem className="dashboard-heading" >
+        <MotionItem className="dashboard-heading parent-heading">
           <div id="overview" data-enter>
             <p className="eyebrow"><span /> {space.space_name}&apos;s family space</p>
             <h1>{space.owner_name}&apos;s overview</h1>
-            <p>See {child.display_name}&apos;s practice activity, limits, and requests.</p>
+            <p>Manage child spaces, practice Keys, and requests.</p>
           </div>
+          <CreateChildSpace />
+        </MotionItem>
+        <MotionItem className="panel space-switcher">
+          <h2>Child spaces</h2>
+          <nav aria-label="Child spaces">
+            {children.map((item, index) => (
+              <Link key={item.id} href={index === 0 ? '/parent/dashboard' : `/parent/dashboard?space=${item.id}`}
+                className="space-choice" aria-current={item.id === child.id ? 'page' : undefined} scroll={false}>
+                <span className="avatar avatar-kid" aria-hidden>{Array.from(item.display_name)[0]?.toUpperCase()}</span>
+                <span><strong>{item.display_name}</strong>{item.age !== null && <small>Age {item.age}</small>}</span>
+              </Link>
+            ))}
+          </nav>
         </MotionItem>
         <div className="parent-summary">
           <MotionItem className="panel summary-card">
@@ -29,7 +46,7 @@ export default async function ParentDashboard() {
           </MotionItem>
           <MotionItem className="panel summary-card">
             <span className="icon-tile"><ShieldCheck size={20} aria-hidden /></span>
-            <div><p>Per-trade limit</p><strong>{money(key.per_trade_cents)}</strong></div>
+            <div><p>Per-trade limit</p>{key ? <strong>{money(key.per_trade_cents)}</strong> : <strong className="summary-empty">Set a Key</strong>}</div>
           </MotionItem>
           <MotionItem className="panel summary-card">
             <span className="icon-tile icon-warm"><CircleDollarSign size={20} aria-hidden /></span>
@@ -39,15 +56,23 @@ export default async function ParentDashboard() {
         <div className="parent-content-grid">
           <MotionItem className="panel content-card">
             <section id="limits">
-              <h2>Practice limits</h2>
-              <div className="limit-row"><span>Per purchase</span><strong>{money(key.per_trade_cents)}</strong></div>
-              <div className="limit-row"><span>Monthly practice limit</span><strong>{money(key.monthly_cents)}</strong></div>
-              <div className="limit-progress">
-                <label htmlFor="budget-progress">{money(key.spent_cents)} of {money(key.monthly_cents)} used</label>
-                <progress id="budget-progress" max={key.monthly_cents} value={Math.min(key.spent_cents, key.monthly_cents)} />
-              </div>
-              <h3>Available investments</h3>
-              <ul className="asset-list">{key.allowed_assets.map((asset) => <li key={asset}>{asset}</li>)}</ul>
+              {key ? (
+                <>
+                  <div className="key-heading">
+                    <h2>{child.display_name}&apos;s current Key</h2>
+                    <span className="key-status"><KeyRound size={15} aria-hidden /> Key set</span>
+                  </div>
+                  <div className="limit-row"><span>Max per trade</span><strong>{money(key.per_trade_cents)}</strong></div>
+                  <div className="limit-row"><span>Total budget</span><strong>{money(key.monthly_cents)}</strong></div>
+                  <div className="limit-progress">
+                    <label htmlFor="budget-progress">{money(key.spent_cents)} of {money(key.monthly_cents)} used</label>
+                    <progress id="budget-progress" max={key.monthly_cents} value={Math.min(key.spent_cents, key.monthly_cents)} />
+                  </div>
+                  <h3>Allowed assets</h3>
+                  <ul className="asset-list">{key.allowed_assets.map((asset) => <li key={asset}>{asset}</li>)}</ul>
+                  {key.rules_text && <><h3>Rules</h3><p className="key-rules">{key.rules_text}</p></>}
+                </>
+              ) : <SetChildKey key={child.id} id={child.id} childName={child.display_name} />}
             </section>
           </MotionItem>
           <MotionItem className="panel content-card">

@@ -40,9 +40,10 @@ export function ActionLink({ children, href, className }: {
 }
 
 type ActionButtonProps = Pick<ButtonHTMLAttributes<HTMLButtonElement>,
-  'type' | 'onClick' | 'className' | 'aria-controls' | 'aria-expanded'> & { children: ReactNode };
+  'type' | 'onClick' | 'className' | 'disabled' | 'aria-controls' | 'aria-expanded'> & { children: ReactNode };
 
 export function ActionButton({ children, type = 'button', ...props }: ActionButtonProps) {
-  return <motion.button {...props} type={type} whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}
+  return <motion.button {...props} type={type} whileHover={props.disabled ? undefined : { y: -2 }}
+    whileTap={props.disabled ? undefined : { scale: 0.98 }}
     transition={{ duration: 0.17 }}>{children}</motion.button>;
 }
