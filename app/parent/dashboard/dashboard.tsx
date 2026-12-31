@@ -1,0 +1,317 @@
+'use client';
+
+import { useEffect, useState, type ReactNode, type FormEvent } from 'react';
+import { motion } from 'framer-motion';
+import { ArrowRight, Bell, Check, ChevronRight, CircleDollarSign, Flame, GraduationCap, LayoutGrid, MapPin, Minus, Plus, Search, Settings, ShieldCheck, Wallet } from 'lucide-react';
+import { Brand } from '@/components/brand';
+import { actions, months, goals, allowances, companies, notices, empty, validate, type Snapshot, type Space, type Activity } from './space';
+import { activitySummary, demoSnapshot } from './activity';
+
+const tabs = ['Overview', 'Limits', 'Add money', 'Settings'] as const;
+type Tab = typeof tabs[number];
+const icons = [LayoutGrid, ShieldCheck, Wallet, Settings];
+const currency = (value: number) => value.toLocaleString('en-US', {style:'currency',currency:'USD'});
+const change = (list: string[], label: string) => list.includes(label) ? list.filter(x => x !== label) : [...list,label];
+const tap = {whileHover: {y:-1},whileTap:{scale:0.98}};
+const rise = {hidden:{opacity:0,y:8},show:{opacity:1,y:0,transition:{duration:0.23}}};
+
+function Panel({children, extra='', id}: {children:ReactNode; extra?:string; id?:string}) {
+  return <motion.section variants={rise} id={id} className={'gp-panel '+extra}>{children}</motion.section>;
+}
+
+function Choice({label, values, current, pick, format=n=>'$'+n}: {
+  label:string; values:number[]; current:number; pick:(n:number)=>void; format?:(n:number)=>string;
+}) {
+  return <fieldset><legend>{label}</legend><div className="gp-choices">{values.map(n=>
+    <motion.button {...tap} type="button" key={n} aria-pressed={n===current} onClick={()=>pick(n)}>{format(n)}</motion.button>
+  )}</div></fieldset>;
+}
+function Switch({label,on,flip}:{label:ReactNode;on:boolean;flip:()=>void}) {
+  return <button className="gp-switch" type="button" role="switch" aria-checked={on} onClick={flip}>
+    <span className="gp-switch-label">{label}</span><span className="gp-track"><motion.span animate={{x:on?18:0}} transition={{duration:.16}}/></span>
+  </button>;
+}
+
+type Editing = {draft:Space;update:(v:Partial<Space>)=>void};
+
+function Limits({draft:d,update}:Editing) {
+  return <>
+    <Panel>
+      <h2>Money Mode</h2>
+      <p>Set how much {d.name.trim() || 'your child'} can use.</p>
+      <Switch label="Money Mode active" on={d.active} flip={()=>update({active:!d.active})}/>
+      <Choice label="Per-action limit" values={actions} current={d.action} pick={action=>update({action})}/>
+      <Choice label="Per-month limit" values={months} current={d.month} pick={month=>update({month})}/>
+    </Panel>
+    <Panel>
+      <h2>Companies allowed</h2>
+      <p>Choose which companies {d.name.trim() || 'your child'} can invest in.</p>
+      <div className="gp-companies">{companies.map(([name,ticker,logo,background,color])=>{
+        const on=d.assets.includes(ticker);
+        return <Switch key={ticker} on={on} flip={()=>update({assets:change(d.assets,ticker)})}
+          label={<>
+            <span aria-hidden className="gp-logo" style={{background,color,fontSize:logo==='S&P'?12:18}}>{logo}</span>
+            <span className="gp-company">{name} <span>{ticker}</span></span>
+            {!on&&<small>Practice only</small>}
+          </>}/>;
+      })}</div>
+    </Panel>
+    <Panel id="goals"><h2>Learning goals</h2>
+      <Choice label="Lessons per week" values={goals} current={d.lessons} pick={lessons=>update({lessons})} format={String}/>
+    </Panel>
+  </>;
+}
+
+function Allowance({draft,update,children}:Editing & {children?:ReactNode}) {
+  return <Panel id="allowance"><h2>Monthly allowance</h2>
+    <Choice label="Demo money per month" values={allowances} current={draft.allowance}
+      pick={allowance=>update({allowance})} format={n=>n?'$'+n:'Off'}/>
+    {children}
+  </Panel>;
+}
+
+function Notifications({draft,update}:Editing) {
+  return <Panel><h2>Notifications</h2>
+    {notices.map(label=><Switch key={label} label={label} on={draft.alerts.includes(label)}
+      flip={()=>update({alerts:change(draft.alerts,label)})}/>)}
+  </Panel>;
+}
+
+function Portfolio({days}:{days:ReturnType<typeof activitySummary>['days']}) {
+  const values=days.flatMap(d=>d.values);
+  const first=values[0], last=values.at(-1);
+  const changePct=first && last!==undefined ? (last-first)*100/first : null;
+  const max=Math.max(...values), min=Math.min(...values);
+  const y=(n:number)=>max===min?92:12+160*(max-n)/(max-min);
+  return <Panel extra="gp-portfolio">
+    <div className="gp-between"><h2>Portfolio performance</h2><small>Last 30 days</small></div>
+    <p>Practice portfolio · Demo money</p>
+    {last!==undefined && <div className="gp-amount">{currency(last/100)} {changePct!==null&&
+      <span className={changePct<0?'fall':''}>{changePct>0?'+':''}{Number(changePct.toFixed(2))}%</span>}</div>}
+    <div className="gp-plot">
+      {last===undefined ? <div className="gp-empty">No activity yet</div> :
+        <svg viewBox="0 0 600 186" preserveAspectRatio="none" role="img" aria-label="Daily practice portfolio values">
+          {[12,65,118,172].map(n=><path key={n} d={'M0 '+n+'H600'} stroke="#dce6e1" strokeDasharray="4 5"/>)}
+          {days.map(({values:v,label},i)=>{
+            if(!v.length)return null;
+            const open=v[0], close=v[v.length-1], x=i*20+10;
+            const prev=days.slice(0,i).flatMap(d=>d.values).at(-1);
+            const color=close>=(v.length===1?prev??open:open)?'#2A9D8F':'#E76F51';
+            return <g key={i}><title>{label+' · '+currency(close/100)}</title>
+              <line x1={x} x2={x} y1={y(Math.max(...v))} y2={y(Math.min(...v))} stroke={color} strokeWidth="2"/>
+              <rect x={x-6} y={Math.min(y(open),y(close))} width={12} height={Math.max(3,Math.abs(y(open)-y(close)))} rx={2} fill={color}/>
+            </g>;
+          })}
+        </svg>}
+      <div className="gp-dates">{[0,7,14,21,29].map(i=><span key={i}>{days[i].label}</span>)}</div>
+    </div>
+  </Panel>;
+}
+
+function Learning({week}:{week:ReturnType<typeof activitySummary>['week']}) {
+  const max=Math.max(...week.map(d=>d.lessons));
+  return <Panel><div className="gp-between"><h2>Learning activity</h2><small>Last 7 days</small></div>
+    <p>Lessons completed</p>
+    {max ? <div className="gp-bars">{week.map(({lessons:n,day},i)=><div key={day}><b>{n}</b>
+      <motion.i initial={{height:0}} animate={{height:n*80/max}} transition={{duration:.35,delay:i*.04}}/>
+      <small>{day}</small></div>)}</div> :
+      <div className="gp-empty">No activity yet</div>}
+  </Panel>;
+}
+function Balance({space:s,add}:{space:Space;add?:()=>void}) {
+  return <Panel extra="gp-wallet">
+    <svg viewBox="0 0 160 150" aria-hidden><g fill="none" stroke="currentColor" strokeWidth="1.5">
+      {Array.from({length:10},(_,i)=><circle key={i} cx="155" cy="130" r={25+i*11}/>)}</g></svg>
+    <div className="gp-between"><h2>{!add&&<Wallet size={21}/>}Money Mode</h2><small>{s.active?'Active':'Off'}</small></div>
+    <div className="gp-amount">{currency(s.cents/100)}</div>
+    {add && <motion.button {...tap} className="gp-add" onClick={add}><Plus size={17}/>Add money</motion.button>}
+  </Panel>;
+}
+
+function Progress({space:s,activity,go}:{space:Space;activity:Activity[];go:(t:Tab,id?:string)=>void}) {
+  const {lessons,streak,searched,days,week,topics}=activitySummary(activity);
+  const stats = [[GraduationCap,'Lessons completed',lessons],[Flame,'Day streak',streak],[Search,'Companies searched',searched]] as const;
+  const reviews = [
+    ['Funding & investment limits','Add money and set limits',CircleDollarSign,'Limits'],
+    ['Learning goals','Set and update goals',MapPin,'Limits','goals'],
+    ['Notifications','Learning activity updates',Bell,'Settings'],
+    ['Allowance / spending limits','Set monthly limits',Wallet,'Add money','allowance'],
+  ] as const;
+  return <>
+    <Panel extra="gp-stats">{stats.map(([Icon,label,count])=><div key={label}>
+      <span><Icon size={24}/></span><div><b>{count}</b><p>{label}</p></div>
+    </div>)}</Panel>
+    <div className="gp-grid">
+      <Portfolio days={days}/>
+      <div className="gp-stack">
+        <Balance space={s} add={()=>go('Add money')}/>
+        <Panel><h2>Current limits</h2>
+          <dl>{[['Per action','$'+s.action],['Per month','$'+s.month],['Companies allowed',s.assets.length],
+            ['Lessons per week',s.lessons],['Monthly allowance',s.allowance?'$'+s.allowance:'Off']].map(([k,v])=>
+            <div className="gp-between" key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        </Panel>
+      </div>
+    </div>
+    <Panel><h2>Topics learned this week</h2>{topics.length?<ul className="gp-topics">{topics.map(t=>
+      <li key={t}>{t}</li>)}</ul>:<p>No activity yet</p>}</Panel>
+    <div className="gp-grid gp-bottom">
+      <Learning week={week}/>
+      <Panel extra="gp-review"><h2>Review</h2><div>{reviews.map(([label,desc,Icon,tab,id])=>
+        <motion.button {...tap} key={label} onClick={()=>go(tab,id)}>
+          <span><Icon size={20}/></span><span>{label}<small>{desc}</small></span><ChevronRight size={18}/>
+        </motion.button>)}</div></Panel>
+    </div>
+  </>;
+}
+
+type Saved = Snapshot & {scope?:string};
+async function request(body:Record<string,unknown>):Promise<Saved> {
+  const response=await fetch('/parent/space',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(response.status===401)window.location.replace('/parent');
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error);
+  return data;
+}
+
+export function ParentDashboard({demo}:{demo:boolean}) {
+  const [saved,setSaved]=useState<Saved|null>(null);
+  const [draft,setDraft]=useState(empty);
+  const [tab,setTab]=useState<Tab>('Overview');
+  const [amount,setAmount]=useState(0);
+  const [custom,setCustom]=useState('');
+  const [error,setError]=useState('');
+  const [status,setStatus]=useState('');
+  const [busy,setBusy]=useState(false);
+  const space=saved?.space;
+  const setup=!space;
+
+  useEffect(()=>{
+    let ignore=false;
+    async function open(){
+      try {
+        const data=demo?demoSnapshot():await request({op:'load'});
+        if(!ignore){setSaved(data);setDraft(data.space??empty);}
+      } catch {if(!ignore)setError('Could not open your space. Reload to try again.');}
+    }
+    open();
+    return ()=>{ignore=true;};
+  },[demo]);
+
+  useEffect(()=>{
+    if(demo||setup||tab!=='Overview')return;
+    let ignore=false;
+    async function refresh(){
+      if(document.hidden)return;
+      try{
+        const data=await request({op:'load'});
+        if(!ignore)setSaved(prev=>prev?.scope===data.scope&&data.revision>=(prev?.revision??0)?data:prev);
+      } catch { /* Retain the last saved overview while offline. */ }
+    }
+    window.addEventListener('focus',refresh);
+    const timer=window.setInterval(refresh,60000);
+    return ()=>{ignore=true;window.clearInterval(timer);window.removeEventListener('focus',refresh);};
+  },[demo,setup,tab]);
+
+  function clear(){setError('');setStatus('');}
+  function go(next:Tab,id?:string){
+    if(busy)return;
+    setTab(next);setDraft(space??empty);setAmount(0);setCustom('');clear();
+    requestAnimationFrame(()=>{if(id) document.getElementById(id)?.scrollIntoView({block:'center'});
+      else window.scrollTo({top:0,behavior:'instant'});});
+  }
+  function update(changes:Partial<Space>){setDraft({...draft,...changes});clear();}
+  async function save(op:string,next:Space,message:string,delta?:number){
+    if(!saved||busy)return;
+    clear();
+    const issue=validate(next);
+    if(issue)return setError(issue);
+    setBusy(true);
+    try {
+      const data=demo?{...saved,space:next}:await request({op,space:next,delta,scope:saved.scope,revision:saved.revision});
+      setSaved(data);setDraft(data.space??empty);setAmount(0);setCustom('');setStatus(message);
+      if(setup){setTab('Overview');window.scrollTo({top:0,behavior:'instant'});}
+    } catch(e){setError(e instanceof Error?e.message:'Could not save. Try again.');}
+    finally{setBusy(false);}
+  }
+  function selectedCents(){
+    if(amount===-1&&!/^\d+(\.\d{1,2})?$/.test(custom))return NaN;
+    return Math.round((amount===-1?Number(custom):amount)*100);
+  }
+  function submit(e:FormEvent){
+    e.preventDefault();
+    const cents=setup?selectedCents():draft.cents;
+    if(!Number.isSafeInteger(cents))return setError('Enter an amount with up to two decimal places.');
+    const next={...draft,parent:draft.parent.trim(),name:draft.name.trim(),email:draft.email.trim(),cents};
+    save(setup?'create':tab==='Limits'?'limits':'notifications',next,setup?'':tab+' saved.');
+  }
+  function adjust(direction:1|-1){
+    const cents=selectedCents();
+    if(!space||!Number.isSafeInteger(cents)||cents<=0)return setError('Choose an amount or enter a positive amount with up to two decimal places.');
+    const delta=cents*direction;
+    if(space.cents+delta<0)return setError('You can’t remove more than the balance.');
+    save('money',{...space,cents:space.cents+delta},currency(cents/100)+(direction===1?' added.':' removed.'),delta);
+  }
+  if(!saved)return <main className="gp gp-max"><p role="status">{error||'Opening your space…'}</p></main>;
+  const heading=setup?'Create your child’s space':tab==='Overview'?space.name+'’s progress':tab;
+  const notice=<>{error&&<p role="alert">{error}</p>}{status&&<p role="status"><Check size={17}/>{status}</p>}</>;
+  const editing={draft,update};
+  const funding=<>
+    <Choice label="Amount" values={[10,25,50,100,-1]} current={amount}
+      pick={n=>{setAmount(n===amount?0:n);setCustom('');clear();}} format={n=>n===-1?'Custom':'$'+n}/>
+    {amount===-1&&<label>Custom amount ($)<input inputMode="decimal" value={custom} onChange={e=>{setCustom(e.target.value);clear();}} required/></label>}
+    <p className="gp-note">Demo mode: no bank or card is connected. This adds demo money.</p>
+  </>;
+
+  return <div className={'gp'+(space?' gp-dashboard':'')}>
+    <header><div className="gp-max">
+      <Brand/>
+      {space && <nav aria-label="Parent dashboard">{tabs.map((item,i)=>{
+        const Icon=icons[i];return <motion.button {...tap} disabled={busy} key={item} aria-current={tab===item?'page':undefined} onClick={()=>go(item)}>
+          <Icon size={20}/>{item}</motion.button>;
+      })}</nav>}
+    </div></header>
+    <main id="main-content" className={'gp-max'+(setup||tab!=='Overview'?' gp-narrow':'')} aria-busy={busy}>
+      <motion.div className="gp-stack" key={String(setup)+tab} initial="hidden" animate="show"
+        variants={{show:{transition:{staggerChildren:.055}}}}>
+        <motion.div variants={rise} className="gp-heading">
+          <div className="gp-label">{space?space.parent+' · Parent':'Parent dashboard'}</div>
+          <h1>{heading}</h1>
+        </motion.div>
+        {space && tab==='Overview'? <Progress space={space} activity={saved.activity} go={go}/> :
+        space && tab==='Add money'? <>
+          <Balance space={space}/>
+          <Panel>
+            <h2>Add or remove money</h2>
+            {funding}
+            <div className="gp-money-actions">
+              <motion.button {...tap} disabled={busy} className="gp-primary" onClick={()=>adjust(1)}><Plus size={17}/>Add {amount>0?'$'+amount:'money'}</motion.button>
+              <motion.button {...tap} disabled={busy} className="gp-remove" onClick={()=>adjust(-1)}><Minus size={17}/>Remove {amount>0?'$'+amount:'money'}</motion.button>
+            </div>
+            {status!=='Allowance saved.'&&notice}
+          </Panel>
+          <Allowance {...editing}>
+            <motion.button {...tap} disabled={busy||space.allowance===draft.allowance} className="gp-primary"
+              onClick={()=>save('allowance',{...space,allowance:draft.allowance},'Allowance saved.')}>Save allowance</motion.button>
+            {status==='Allowance saved.'&&notice}
+          </Allowance>
+        </> :
+        <form className="gp-stack" onSubmit={submit}>
+          {setup && <Panel><h2>Family details</h2>
+            <label>Parent’s name<input autoComplete="name" required maxLength={80} value={draft.parent} onChange={e=>update({parent:e.target.value})}/></label>
+            <div className="gp-fields">
+              <label>Child’s name<input autoComplete="off" required maxLength={80} value={draft.name} onChange={e=>update({name:e.target.value})}/></label>
+              <label>Child’s email<input type="email" autoComplete="off" required maxLength={254} value={draft.email} onChange={e=>update({email:e.target.value})}/></label>
+            </div>
+          </Panel>}
+          {(setup||tab==='Limits')&&<Limits {...editing}/>}
+          {setup&&<><Panel><h2>Add money</h2>{funding}</Panel><Allowance {...editing}/></>}
+          {(setup||tab==='Settings')&&<Notifications {...editing}/>}
+          {notice}
+          <motion.button {...tap} disabled={busy} type="submit" className="gp-primary">
+            {setup?'Create space':tab==='Limits'?'Review changes':'Save settings'}<ArrowRight size={18}/>
+          </motion.button>
+        </form>}
+      </motion.div>
+    </main>
+  </div>;
+}
