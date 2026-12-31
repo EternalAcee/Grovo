@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { fromSameOrigin, normalizeEmail, privateCookie, signCookie } from '@/lib/practice-access';
@@ -14,25 +13,29 @@ export async function POST(req:NextRequest) {
   const body = await req.json().catch(()=>null);
   if (!body) return fail(400,'Check your details.');
   try {
-    const device = req.cookies.get(deviceKey)?.value;
-    // The shared code is public. Never use the email alone to find a family's data.
-    if (body.op === 'open') {
-      const email = normalizeEmail(body.email);
-      if (!email || body.code !== parentDemoCode) return fail(400,'Check your details.');
-      const id = device || randomUUID();
-      const owner = signCookie('parent-dashboard', id + ':' + email);
-      const response = NextResponse.json({ok:true});
-      response.cookies.set(deviceKey,id,privateCookie(req,'/parent',31536000));
-      response.cookies.set(activeKey,owner+'.'+signCookie(id,owner),privateCookie(req,'/parent',86400));
-      return response;
-    }
-    const [owner, proof] = (req.cookies.get(activeKey)?.value || '').split('.');
-    if (!device || !owner || proof !== signCookie(device,owner)) return fail(401,'Sign in again.');
     const db = createClient(process.env.SUPABASE_URL!, (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!, {
       auth:{persistSession:false,autoRefreshToken:false},
       global:{fetch:(url,options)=>fetch(url,{...options,cache:'no-store'})},
     });
     const table = () => db.from('parent_dashboards');
+    if (body.op === 'open') {
+      const email = normalizeEmail(body.email);
+      if (!email || body.code !== parentDemoCode) return fail(400,'Check your details.');
+      const owner = signCookie('parent-dashboard-email', email);
+      // Only the original browser can identify a space saved before email-based access.
+      const device = req.cookies.get(deviceKey)?.value;
+      if (device) {
+        const previous = signCookie('parent-dashboard', device + ':' + email);
+        const moved = await table().update({owner_key:owner}).eq('owner_key',previous);
+        // If both spaces already exist, preserve both and open the shared one.
+        if (moved.error && moved.error.code !== '23505') throw moved.error;
+      }
+      const response = NextResponse.json({ok:true});
+      response.cookies.set(activeKey,owner+'.'+signCookie('parent-session',owner),privateCookie(req,'/parent',86400));
+      return response;
+    }
+    const [owner, proof] = (req.cookies.get(activeKey)?.value || '').split('.');
+    if (!owner || proof !== signCookie('parent-session',owner)) return fail(401,'Sign in again.');
     const fields = 'settings,balance_cents,revision,activity';
     const scope = signCookie('tab',owner);
     const result = (row:any) => NextResponse.json({scope,revision:row?.revision??0,activity:row?.activity??[],
