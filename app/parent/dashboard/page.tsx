@@ -1,17 +1,23 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { ArrowDownRight, Banknote, CircleDollarSign, KeyRound, ShieldCheck } from 'lucide-react';
 import { Activity, DashboardUnavailable, RequestStatus } from '@/components/dashboard-parts';
 import { MotionGroup, MotionItem } from '@/components/motion';
 import { CreateChildSpace, SetChildKey } from '@/components/parent-setup';
 import { loadParentDashboard, money } from '@/lib/dashboard';
 import { isSpaceId, readDemoSession } from '@/lib/demo-session';
+import { readPracticeProfile } from '@/lib/practice-access';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ParentDashboard({ searchParams }: { searchParams: { space?: string } }) {
+export default async function ParentDashboard({ searchParams }: { searchParams: { space?: string; personal?: string } }) {
+  const personal = searchParams.personal === '1';
+  const profile = personal ? await readPracticeProfile('parent').catch(() => null) : null;
+  if (personal && !profile) redirect('/parent');
+
   const selectedId = isSpaceId(searchParams.space) ? searchParams.space.toLowerCase() : undefined;
-  const data = await loadParentDashboard(readDemoSession(), selectedId);
-  if (!data) return <DashboardUnavailable role="parent" />;
+  const data = await loadParentDashboard(personal ? null : readDemoSession(), selectedId, profile ?? undefined);
+  if (!data) return <DashboardUnavailable role="parent" personal={personal} />;
 
   const { child, children, key, requests, space, transactions } = data;
   const pending = requests.filter((request) => request.status === 'pending');
@@ -21,17 +27,28 @@ export default async function ParentDashboard({ searchParams }: { searchParams: 
       <MotionGroup>
         <MotionItem className="dashboard-heading parent-heading">
           <div id="overview" data-enter>
-            <p className="eyebrow"><span /> {space.space_name}&apos;s family space</p>
-            <h1>{space.owner_name}&apos;s overview</h1>
+            <p className="eyebrow"><span /> {personal ? space.space_name : `${space.space_name}’s family space`}</p>
+            <h1>{personal ? 'Your parent dashboard' : `${space.owner_name}'s overview`}</h1>
             <p>Manage child spaces, practice Keys, and requests.</p>
           </div>
-          <CreateChildSpace />
+          <CreateChildSpace personal={personal} />
         </MotionItem>
-        <MotionItem className="panel space-switcher">
+        {!child && (
+          <MotionItem className="panel content-card space-switcher">
+            <section id="limits">
+              <h2>Child spaces</h2>
+              <p>Create a child’s space to set their Key and see their practice activity.</p>
+            </section>
+          </MotionItem>
+        )}
+        {child && (
+          <>
+          <MotionItem className="panel space-switcher">
           <h2>Child spaces</h2>
           <nav aria-label="Child spaces">
             {children.map((item, index) => (
-              <Link key={item.id} href={index === 0 ? '/parent/dashboard' : `/parent/dashboard?space=${item.id}`}
+              <Link key={item.id} href={!personal && index === 0 ? '/parent/dashboard'
+                : `/parent/dashboard?${personal ? 'personal=1&' : ''}space=${item.id}`}
                 className="space-choice" aria-current={item.id === child.id ? 'page' : undefined} scroll={false}>
                 <span className="avatar avatar-kid" aria-hidden>{Array.from(item.display_name)[0]?.toUpperCase()}</span>
                 <span><strong>{item.display_name}</strong>{item.age !== null && <small>Age {item.age}</small>}</span>
@@ -72,7 +89,7 @@ export default async function ParentDashboard({ searchParams }: { searchParams: 
                   <ul className="asset-list">{key.allowed_assets.map((asset) => <li key={asset}>{asset}</li>)}</ul>
                   {key.rules_text && <><h3>Rules</h3><p className="key-rules">{key.rules_text}</p></>}
                 </>
-              ) : <SetChildKey key={child.id} id={child.id} childName={child.display_name} />}
+              ) : <SetChildKey key={child.id} id={child.id} childName={child.display_name} personal={personal} />}
             </section>
           </MotionItem>
           <MotionItem className="panel content-card">
@@ -94,6 +111,8 @@ export default async function ParentDashboard({ searchParams }: { searchParams: 
         <MotionItem className="panel content-card parent-activity">
           <section id="activity"><h2>Recent activity</h2><Activity transactions={transactions} /></section>
         </MotionItem>
+        </>
+        )}
       </MotionGroup>
     </main>
   );

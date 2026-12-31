@@ -1,13 +1,36 @@
-import { BookOpen, Compass, Flag, Hourglass, Wallet } from 'lucide-react';
+import Link from 'next/link';
+import { BookOpen, Compass, Flag, Hourglass, KeyRound, Wallet } from 'lucide-react';
+import { redirect } from 'next/navigation';
 import { Activity, DashboardUnavailable, RequestStatus } from '@/components/dashboard-parts';
 import { MotionGroup, MotionItem } from '@/components/motion';
 import { loadDashboard, money } from '@/lib/dashboard';
+import { personalDashboard, readKidProfile } from '@/lib/practice-access';
 
 export const dynamic = 'force-dynamic';
 
-export default async function KidDashboard() {
-  const data = await loadDashboard();
-  if (!data) return <DashboardUnavailable role="kid" />;
+export default async function KidDashboard({ searchParams }: { searchParams: { personal?: string; space?: string } }) {
+  const personal = searchParams.personal === '1';
+  const profile = personal ? readKidProfile() : null;
+  if (personal && !profile) redirect('/kid');
+
+  const data = await loadDashboard(profile ?? undefined, searchParams.space);
+  if (!data) return <DashboardUnavailable role="kid" personal={personal} />;
+  if (!data.child && !data.choices.length) redirect('/kid?error=space');
+
+  const spaces = data.choices.length > 1 && (
+    <nav className="panel space-switcher content-card" aria-label="Your portfolios">
+      <h2>Choose your space</h2>
+      <div className="portfolio-choices">
+        {data.choices.map((choice) => (
+          <Link key={choice.id} href={`${personalDashboard('kid')}&space=${choice.id}`}
+            className="space-choice" aria-current={choice.id === data.child?.id ? 'page' : undefined}>
+            {choice.display_name}
+          </Link>
+        ))}
+      </div>
+    </nav>
+  );
+  if (!data.child) return <main id="main-content" className="site-width kid-main">{spaces}</main>;
 
   const { child, key, requests, transactions } = data;
   const savedPercent = Math.min(100, Math.round((child.savings_cents / child.savings_target_cents) * 100));
@@ -15,6 +38,7 @@ export default async function KidDashboard() {
   return (
     <main id="main-content" className="site-width kid-main">
       <MotionGroup>
+        {spaces}
         <MotionItem>
           <section className="kid-hero" id="practice" data-enter aria-labelledby="kid-heading">
             <div>
@@ -26,10 +50,30 @@ export default async function KidDashboard() {
               <Wallet size={23} aria-hidden />
               <span>Practice balance</span>
               <strong>{money(child.practice_balance_cents)}</strong>
-              <small>{money(key.per_trade_cents)} per purchase before approval</small>
+              <small>{key ? `${money(key.per_trade_cents)} per purchase before approval` : 'Your practice activity will appear here.'}</small>
             </div>
           </section>
         </MotionItem>
+        {personal && (
+          <MotionItem className="panel content-card kid-portfolio">
+            <section aria-labelledby="portfolio-title">
+              <div className="key-heading">
+                <h2 id="portfolio-title">My portfolio</h2>
+                {key && <span className="key-status"><KeyRound size={15} aria-hidden /> My Key</span>}
+              </div>
+              {key ? (
+                <>
+                  <div className="limit-row"><span>Total budget</span><strong>{money(key.monthly_cents)}</strong></div>
+                  <div className="limit-row"><span>Spent</span><strong>{money(key.spent_cents)}</strong></div>
+                  <div className="limit-row"><span>Budget left</span><strong>{money(Math.max(0, key.monthly_cents - key.spent_cents))}</strong></div>
+                  <h3>Allowed investments</h3>
+                  <ul className="asset-list">{key.allowed_assets.map((asset) => <li key={asset}>{asset}</li>)}</ul>
+                  {key.rules_text && <><h3>Family rules</h3><p className="key-rules">{key.rules_text}</p></>}
+                </>
+              ) : <p>Your parent still needs to set your Key. Your budget and allowed investments will appear here.</p>}
+            </section>
+          </MotionItem>
+        )}
         <div className="kid-learning-grid">
           <MotionItem className="panel kid-goal">
             <section id="goal">

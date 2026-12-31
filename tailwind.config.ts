@@ -13,8 +13,8 @@ export default {
         ink: '#1A1A1A',
       },
       fontFamily: {
-        sans: ['Manrope Variable', 'system-ui', 'sans-serif'],
-        display: ['Bricolage Grotesque Variable', 'Manrope Variable', 'system-ui', 'sans-serif'],
+        sans: ['Nunito Sans Variable', 'system-ui', 'sans-serif'],
+        display: ['Nunito Sans Variable', 'system-ui', 'sans-serif'],
       },
     },
   },

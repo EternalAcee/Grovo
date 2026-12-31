@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { Activity, ArrowUpRight, LayoutDashboard, ShieldCheck } from 'lucide-react';
 import { Brand } from '@/components/brand';
+import { DashboardIdentity } from '@/components/dashboard-identity';
 import { ActionLink } from '@/components/motion';
 import { profiles } from '@/lib/profiles';
 
@@ -17,7 +18,7 @@ export default function ParentDashboardLayout({ children }: { children: ReactNod
           <a href="#activity"><Activity size={19} aria-hidden /> Activity</a>
         </nav>
         <div className="parent-sidebar-footer">
-          <div className="profile-line"><span className="avatar avatar-parent" aria-hidden>J</span><span><strong>{profiles.parent.name}</strong><small>Parent view</small></span></div>
+          <Suspense><DashboardIdentity role="parent" /></Suspense>
           <ActionLink href={profiles.kid.dashboard} className="text-link">Open Eren&apos;s view <ArrowUpRight size={16} aria-hidden /></ActionLink>
         </div>
       </aside>

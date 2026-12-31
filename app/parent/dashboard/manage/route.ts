@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
+import { maximumChildAge, minimumChildAge } from '@/lib/child-age';
 import { demoCookie, isSpaceId, readDemoSession } from '@/lib/demo-session';
 import { practiceAssets } from '@/lib/practice-assets';
+import { fromSameOrigin, normalizeEmail, readPracticeProfile } from '@/lib/practice-access';
 import { profiles } from '@/lib/profiles';
 import { callRpc, SupabaseError } from '@/lib/supabase';
 
@@ -21,17 +23,20 @@ function cents(amount: string) {
   return Number.isInteger(value) && value > 0 && value <= 2_147_483_647 ? value : null;
 }
 
-async function createSpace(request: NextRequest, form: FormData, session: string | null) {
+async function createSpace(request: NextRequest, form: FormData, session: string | null, parentEmail?: string) {
   const name = field(form, 'name');
-  const email = field(form, 'email').toLowerCase();
+  const email = normalizeEmail(form.get('email'));
   const age = Number(field(form, 'age'));
 
   if (!name || name.length > 80) return problem('Enter a child’s name up to 80 characters.');
-  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return problem('Enter a valid child email address.');
-  if (!Number.isInteger(age) || age < 1 || age > 17) return problem('Enter an age from 1 to 17.');
+  if (!email) return problem('Enter a valid child email address.');
+  if (!Number.isInteger(age) || age < minimumChildAge || age > maximumChildAge) {
+    return problem(`Enter an age from ${minimumChildAge} to ${maximumChildAge}.`);
+  }
   if (email === profiles.kid.email || email === profiles.parent.email) {
     return problem('That email already belongs to the demo family.', 409);
   }
+  if (email === parentEmail) return problem('Enter your child’s email address instead of your own.', 409);
 
   const demoSession = session ?? randomUUID();
   const id = await callRpc<string>('create_demo_child', {
@@ -71,17 +76,19 @@ async function setKey(form: FormData, session: string | null) {
 }
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get('origin');
-  const host = request.headers.get('host') ?? request.nextUrl.host;
-  if (origin !== `https://${host}` && origin !== `http://${host}`) return problem('Open the dashboard and try again.', 403);
+  if (!fromSameOrigin(request)) return problem('Open the dashboard and try again.', 403);
 
   const form = await request.formData().catch(() => null);
   if (!form) return problem('Enter the form details and try again.');
   const action = field(form, 'action');
 
   try {
-    const session = readDemoSession();
-    if (action === 'create-space') return await createSpace(request, form, session);
+    const personal = field(form, 'personal') === '1';
+    const profile = personal ? await readPracticeProfile('parent') : null;
+    if (personal && !profile) return problem('Enter your email again to reopen your dashboard.', 403);
+
+    const session = profile?.workspaceId ?? readDemoSession();
+    if (action === 'create-space') return await createSpace(request, form, session, profile?.email);
     if (action === 'set-key') return await setKey(form, session);
     return problem('Select a dashboard action.');
   } catch (error) {

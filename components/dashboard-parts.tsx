@@ -25,14 +25,14 @@ export function RequestStatus({ status }: { status: Dashboard['requests'][number
   return <span className={`status status-${status}`}><Clock3 size={14} aria-hidden />{status === 'pending' ? 'Awaiting review' : status}</span>;
 }
 
-export function DashboardUnavailable({ role }: { role: 'parent' | 'kid' }) {
+export function DashboardUnavailable({ role, personal = false }: { role: 'parent' | 'kid'; personal?: boolean }) {
   return (
     <main id="main-content" className="dashboard-main">
       <section className="panel unavailable" aria-labelledby="unavailable-title">
         <span className="icon-tile icon-warm"><CloudOff size={24} aria-hidden /></span>
         <h1 id="unavailable-title">Practice data unavailable</h1>
-        <p>The dashboard could not load its demo data. Try opening it again.</p>
-        <ActionLink href={`/${role}/dashboard`} className="button button-primary">Retry dashboard</ActionLink>
+        <p>The dashboard could not load its practice data. Try opening it again.</p>
+        <ActionLink href={`/${role}/dashboard${personal ? '?personal=1' : ''}`} className="button button-primary">Retry dashboard</ActionLink>
       </section>
     </main>
   );

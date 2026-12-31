@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { ArrowUpRight } from 'lucide-react';
 import { Brand } from '@/components/brand';
+import { DashboardIdentity } from '@/components/dashboard-identity';
 import { ActionLink } from '@/components/motion';
 import { profiles } from '@/lib/profiles';
 
@@ -15,7 +16,7 @@ export default function KidDashboardLayout({ children }: { children: ReactNode }
           <nav aria-label="Kid dashboard">
             <a href="#practice">Practice</a><a href="#goal">My goal</a><a href="#activity">Activity</a>
           </nav>
-          <span className="avatar avatar-kid" aria-label={profiles.kid.name}>E</span>
+          <Suspense><DashboardIdentity role="kid" /></Suspense>
         </div>
       </header>
       {children}

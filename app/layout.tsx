@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import '@fontsource-variable/bricolage-grotesque';
-import '@fontsource-variable/manrope';
+import '@fontsource-variable/nunito-sans';
 import { MotionProvider } from '@/components/motion';
 import { brand } from '@/lib/brand';
 import './globals.css';
