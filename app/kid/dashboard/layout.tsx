@@ -22,7 +22,7 @@ export default function KidDashboardLayout({ children }: { children: ReactNode }
       {children}
       <footer className="site-width kid-footer">
         <span>Practice money only.</span>
-        <ActionLink href={profiles.parent.dashboard} className="text-link">Open James&apos;s view <ArrowUpRight size={16} aria-hidden /></ActionLink>
+        <ActionLink href={profiles.parent.dashboard + '?demo=1'} className="text-link">Open James&apos;s view <ArrowUpRight size={16} aria-hidden /></ActionLink>
       </footer>
     </div>
   );

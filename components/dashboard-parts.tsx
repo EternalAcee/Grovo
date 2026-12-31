@@ -32,7 +32,7 @@ export function DashboardUnavailable({ role, personal = false }: { role: 'parent
         <span className="icon-tile icon-warm"><CloudOff size={24} aria-hidden /></span>
         <h1 id="unavailable-title">Practice data unavailable</h1>
         <p>The dashboard could not load its practice data. Try opening it again.</p>
-        <ActionLink href={`/${role}/dashboard${personal ? '?personal=1' : ''}`} className="button button-primary">Retry dashboard</ActionLink>
+        <ActionLink href={`/${role}/dashboard${personal ? '?personal=1' : role === 'parent' ? '?demo=1' : ''}`} className="button button-primary">Retry dashboard</ActionLink>
       </section>
     </main>
   );

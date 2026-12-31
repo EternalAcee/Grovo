@@ -6,13 +6,13 @@ import { MotionGroup, MotionItem } from '@/components/motion';
 import { CreateChildSpace, SetChildKey } from '@/components/parent-setup';
 import { loadParentDashboard, money } from '@/lib/dashboard';
 import { isSpaceId, readDemoSession } from '@/lib/demo-session';
-import { readPracticeProfile } from '@/lib/practice-access';
+import { readParent } from '@/lib/parent-auth';
 
 export const dynamic = 'force-dynamic';
 
-export default async function ParentDashboard({ searchParams }: { searchParams: { space?: string; personal?: string } }) {
-  const personal = searchParams.personal === '1';
-  const profile = personal ? await readPracticeProfile('parent').catch(() => null) : null;
+export default async function ParentDashboard({ searchParams }: { searchParams: { space?: string; demo?: string } }) {
+  const personal = searchParams.demo !== '1';
+  const profile = personal ? await readParent().catch(() => redirect('/parent?error=workspace')) : null;
   if (personal && !profile) redirect('/parent');
 
   const selectedId = isSpaceId(searchParams.space) ? searchParams.space.toLowerCase() : undefined;
@@ -47,8 +47,8 @@ export default async function ParentDashboard({ searchParams }: { searchParams: 
           <h2>Child spaces</h2>
           <nav aria-label="Child spaces">
             {children.map((item, index) => (
-              <Link key={item.id} href={!personal && index === 0 ? '/parent/dashboard'
-                : `/parent/dashboard?${personal ? 'personal=1&' : ''}space=${item.id}`}
+              <Link key={item.id} href={!personal && index === 0 ? '/parent/dashboard?demo=1'
+                : `/parent/dashboard?${personal ? 'personal=1&' : 'demo=1&'}space=${item.id}`}
                 className="space-choice" aria-current={item.id === child.id ? 'page' : undefined} scroll={false}>
                 <span className="avatar avatar-kid" aria-hidden>{Array.from(item.display_name)[0]?.toUpperCase()}</span>
                 <span><strong>{item.display_name}</strong>{item.age !== null && <small>Age {item.age}</small>}</span>

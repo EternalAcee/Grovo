@@ -30,7 +30,8 @@ function ParentForm({ action, children, button, onSaved, personal }: {
     setError('');
 
     try {
-      const response = await fetch('/parent/dashboard/manage', { method: 'POST', body: formData });
+      const response = await fetch(personal ? '/parent/dashboard/manage' : '/parent/dashboard/manage?demo=1', { method: 'POST', body: formData });
+      if (response.redirected) { window.location.assign('/parent'); return; }
       const result = await response.json();
       if (!response.ok) {
         setError(result.message || 'The form could not be saved. Try again.');
@@ -89,7 +90,7 @@ export function CreateChildSpace({ personal }: { personal: boolean }) {
               <ParentForm action="create-space" button="Create space" personal={personal} onSaved={(id) => {
                 setOpen(false);
                 trigger.current?.querySelector('button')?.focus({ preventScroll: true });
-                router.push(`/parent/dashboard?${personal ? 'personal=1&' : ''}space=${encodeURIComponent(id)}#limits`);
+                router.push(`/parent/dashboard?${personal ? 'personal=1&' : 'demo=1&'}space=${encodeURIComponent(id)}#limits`);
               }}>
                 <label>Child’s name<input name="name" required maxLength={80} autoComplete="off" ref={firstField} /></label>
                 <label>Child’s email<input name="email" type="email" required maxLength={254} autoComplete="off" /></label>

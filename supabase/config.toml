@@ -1,0 +1,16 @@
+project_id = "grovo"
+
+[auth.email]
+enabled = true
+enable_confirmations = true
+otp_length = 6
+otp_expiry = 600
+max_frequency = "60s"
+
+[auth.email.template.magic_link]
+subject = "Your Grovo sign-in code"
+content_path = "./supabase/templates/parent-otp.html"
+
+[auth.email.template.confirmation]
+subject = "Your Grovo sign-in code"
+content_path = "./supabase/templates/parent-otp.html"

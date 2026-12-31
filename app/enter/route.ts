@@ -1,12 +1,11 @@
-import { randomInt, randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
-import { mailerSendSender } from '@/lib/mailersend';
+import { sendParentCode } from '@/lib/parent-auth';
 import {
-  accessRedirect, codeCookie, codeDigest, fromSameOrigin, normalizeEmail, personalDashboard, privateCookie,
-  rememberKid, readDeviceToken, rememberDevice, verifyDevice,
+  accessRedirect, fromSameOrigin, normalizeEmail, personalDashboard,
+  rememberKid,
 } from '@/lib/practice-access';
-import { isRole, profiles } from '@/lib/profiles';
-import { callRpc, readRows } from '@/lib/supabase';
+import { isRole, parentDemoCode, parentDemoPath, profiles } from '@/lib/profiles';
+import { readRows } from '@/lib/supabase';
 
 export async function POST(request: NextRequest) {
   const fields = await request.formData().catch(() => null);
@@ -16,10 +15,15 @@ export async function POST(request: NextRequest) {
     return accessRedirect('/');
   }
 
-  const address = normalizeEmail(fields?.get('email') ?? null);
   const back = (error: string) => accessRedirect(`/${role}?error=${error}`);
-  if (!address || !fromSameOrigin(request)) return back('email');
-  if (address === profiles[role].email) return accessRedirect(profiles[role].dashboard);
+  if (!fromSameOrigin(request)) return back('email');
+  const input = fields?.get('email') ?? null;
+  if (role === 'parent' && typeof input === 'string' && input.trim() === parentDemoCode) {
+    return accessRedirect(parentDemoPath);
+  }
+  const address = normalizeEmail(input);
+  if (!address) return back('email');
+  if (role === 'kid' && address === profiles[role].email) return accessRedirect(profiles[role].dashboard);
 
   try {
     if (role === 'kid') {
@@ -32,26 +36,7 @@ export async function POST(request: NextRequest) {
       return response;
     }
 
-    const token = readDeviceToken('parent');
-    if (token && (await verifyDevice(token))?.email === address) {
-      const response = accessRedirect(personalDashboard('parent'));
-      rememberDevice(response, request, 'parent', token);
-      return response;
-    }
-
-    const send = mailerSendSender();
-    if (!send) return back('unavailable');
-    const challenge = randomUUID();
-    const code = String(randomInt(1_000_000)).padStart(6, '0');
-    const issued = await callRpc<boolean>('issue_practice_email_code', {
-      challenge_id: challenge, address, role_name: role, digest: codeDigest(challenge, code),
-    });
-    if (!issued) return back('wait');
-    await send(address, code);
-
-    const response = accessRedirect(`/verify?role=${role}`);
-    response.cookies.set(codeCookie, challenge, privateCookie(request, '/verify', 600));
-    return response;
+    return await sendParentCode(request, address);
   } catch {
     console.error('Could not start email access');
     return back('unavailable');

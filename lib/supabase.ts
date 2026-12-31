@@ -1,4 +1,16 @@
 import 'server-only';
+import { createServerClient, type CookieMethodsServer } from '@supabase/ssr';
+
+export function createSupabaseClient(cookies: CookieMethodsServer) {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_ANON_KEY;
+  if (!url || !key) throw new Error('Supabase Auth is not configured');
+  return createServerClient(url, key, {
+    cookies,
+    cookieOptions: { httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production' && !url.startsWith('http://') },
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
+  });
+}
 
 export class SupabaseError extends Error {
   constructor(readonly code: string | undefined, endpoint: string, status: number) {
@@ -6,7 +18,7 @@ export class SupabaseError extends Error {
   }
 }
 
-async function call<T>(path: string, query?: Record<string, string>, body?: Record<string, unknown>): Promise<T> {
+async function call<T>(path: string, query?: Record<string, string>, body?: Record<string, unknown>, prefer?: string): Promise<T> {
   const origin = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!origin || !key) throw new Error('Supabase connection is not configured');
@@ -16,6 +28,7 @@ async function call<T>(path: string, query?: Record<string, string>, body?: Reco
   const headers: Record<string, string> = { apikey: key, Accept: 'application/json' };
   if (key.startsWith('eyJ')) headers.Authorization = `Bearer ${key}`;
   if (body) headers['Content-Type'] = 'application/json';
+  if (prefer) headers.Prefer = prefer;
 
   const response = await fetch(endpoint, {
     method: body ? 'POST' : 'GET',
@@ -29,8 +42,13 @@ async function call<T>(path: string, query?: Record<string, string>, body?: Reco
     throw new SupabaseError(error?.code, path, response.status);
   }
 
-  if (response.status === 204) return undefined as T;
+  if (response.status === 204 || prefer?.includes('return=minimal')) return undefined as T;
   return response.json() as Promise<T>;
+}
+
+export function ensureParentProfile(email: string) {
+  return call<void>('practice_profiles', { on_conflict: 'email' }, { email },
+    'resolution=ignore-duplicates,return=minimal');
 }
 
 export function readRows<T>(table: string, query: Record<string, string>) {

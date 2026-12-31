@@ -1,4 +1,5 @@
 import 'server-only';
+import { signCookie } from './practice-access';
 import { cookies } from 'next/headers';
 
 export const demoCookie = 'parent_demo_space';
@@ -8,7 +9,8 @@ export function isSpaceId(value: string | undefined): value is string {
 }
 
 export function readDemoSession() {
-  const value = cookies().get(demoCookie)?.value;
+  const [value, signature] = cookies().get(demoCookie)?.value.split('.') ?? [];
+  if (!value || signature !== signCookie('demo', value)) return null;
   return isSpaceId(value) ? value.toLowerCase() : null;
 }
 

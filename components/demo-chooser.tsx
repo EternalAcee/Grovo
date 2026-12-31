@@ -25,7 +25,7 @@ export function DemoChooser() {
           {open && (
             <motion.div className="demo-options" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.2 }}>
-              <ActionLink href={profiles.parent.dashboard} className="demo-option">
+              <ActionLink href={profiles.parent.dashboard + '?demo=1'} className="demo-option">
                 <span className="icon-tile"><UsersRound size={18} aria-hidden /></span>
                 <span><strong>Parents View</strong><small>{profiles.parent.name}</small></span>
                 <ArrowRight size={17} aria-hidden />

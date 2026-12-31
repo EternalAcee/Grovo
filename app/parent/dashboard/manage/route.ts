@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { maximumChildAge, minimumChildAge } from '@/lib/child-age';
 import { demoCookie, isSpaceId, readDemoSession } from '@/lib/demo-session';
 import { practiceAssets } from '@/lib/practice-assets';
-import { fromSameOrigin, normalizeEmail, readPracticeProfile } from '@/lib/practice-access';
+import { readParent } from '@/lib/parent-auth';
+import { signCookie, accessRedirect, fromSameOrigin, normalizeEmail } from '@/lib/practice-access';
 import { profiles } from '@/lib/profiles';
 import { callRpc, SupabaseError } from '@/lib/supabase';
 
@@ -44,7 +45,7 @@ async function createSpace(request: NextRequest, form: FormData, session: string
   });
   const response = NextResponse.json({ id }, { status: 201 });
   if (!session) {
-    response.cookies.set(demoCookie, demoSession, {
+    response.cookies.set(demoCookie, demoSession + '.' + signCookie('demo', demoSession), {
       httpOnly: true,
       secure: request.nextUrl.protocol === 'https:' || process.env.VERCEL === '1',
       sameSite: 'lax',
@@ -83,9 +84,9 @@ export async function POST(request: NextRequest) {
   const action = field(form, 'action');
 
   try {
-    const personal = field(form, 'personal') === '1';
-    const profile = personal ? await readPracticeProfile('parent') : null;
-    if (personal && !profile) return problem('Enter your email again to reopen your dashboard.', 403);
+    const personal = request.nextUrl.searchParams.get('demo') !== '1';
+    const profile = personal ? await readParent() : null;
+    if (personal && !profile) return accessRedirect('/parent');
 
     const session = profile?.workspaceId ?? readDemoSession();
     if (action === 'create-space') return await createSpace(request, form, session, profile?.email);
