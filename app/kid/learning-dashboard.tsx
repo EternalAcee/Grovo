@@ -59,7 +59,6 @@ function demoLedger(mode: Mode): Ledger {
       { title: 'Bought an index fund', detail: 'Practice investment', cash: -1400, invested: 1400, date: previous },
       { title: 'Bought a fractional share', detail: 'Practice investment', cash: -1000, invested: 1000, date: current },
     ],
-    marketValue: 2800,
   };
   return {
     entries: [
@@ -115,7 +114,9 @@ function MoneyCard({ space, mode, setMode }: { space?: KidSpace; mode: Mode; set
     return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
       ? sum + entry.invested : sum;
   }, 0);
-  const balance = available + (data.marketValue ?? invested);
+  const balance = mode === 'Practice' && practice
+    ? practice.valueCents
+    : available + (data.marketValue ?? invested);
   const activity = [...data.entries].reverse();
   const recent = demo ? [] : (space?.activity ?? []).filter(event => event.kind !== 'portfolio')
     .sort((a,b) => Date.parse(b.at) - Date.parse(a.at)).slice(0,4);
