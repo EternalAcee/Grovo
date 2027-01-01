@@ -8,6 +8,7 @@ import { actions, months, goals, allowances, companies, notices, empty, validate
 import { activitySummary, demoSnapshot } from './activity';
 
 const tabs = ['Overview', 'Limits', 'Add money', 'Settings'] as const;
+const tabHashes = ['', '#limits', '#add-money', '#settings'];
 type Tab = typeof tabs[number];
 const icons = [LayoutGrid, ShieldCheck, Wallet, Settings];
 const currency = (value: number) => value.toLocaleString('en-US', {style:'currency',currency:'USD'});
@@ -213,8 +214,29 @@ export function ParentDashboard({demo}:{demo:boolean}) {
   },[demo,setup,tab]);
 
   function clear(){setError('');setStatus('');}
+  useEffect(() => {
+    if (!space) return;
+    function restoreTab() {
+      const index = tabHashes.indexOf(window.location.hash);
+      setTab(tabs[index] ?? 'Overview');
+      setDraft(space ?? empty);
+      setAmount(0);
+      setCustom('');
+      clear();
+    }
+    const index = tabHashes.indexOf(window.location.hash);
+    if (index >= 0) setTab(tabs[index]);
+    window.addEventListener('popstate', restoreTab);
+    return () => window.removeEventListener('popstate', restoreTab);
+  }, [space]);
+
   function go(next:Tab,id?:string){
     if(busy)return;
+    if (next !== tab) {
+      const url = new URL(window.location.href);
+      url.hash = tabHashes[tabs.indexOf(next)];
+      window.history.pushState(null, '', url);
+    }
     setTab(next);setDraft(space??empty);setAmount(0);setCustom('');clear();
     requestAnimationFrame(()=>{if(id) document.getElementById(id)?.scrollIntoView({block:'center'});
       else window.scrollTo({top:0,behavior:'instant'});});

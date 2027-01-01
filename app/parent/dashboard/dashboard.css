@@ -1,4 +1,4 @@
-.gp {min-height:100vh;background:#f8f6f2;color:#1a1a1a;--border:#e6e6df;--shadow:0 3px 7px #24393304,0 9px 30px #24393304;--radius:22px;--gap:20px;font-size:16px}
+.gp {min-height:100vh;background:var(--canvas);color:#1a1a1a;--border:#e6e6df;--shadow:0 3px 7px #24393304,0 9px 30px #24393304;--radius:22px;--gap:20px;font-size:16px}
 .gp-max {width:min(1150px,92%);margin-inline:auto}
 .gp header {background:white;border-bottom:1px solid var(--border)}
 .gp header>div,.gp nav,.gp button,.gp-between,.gp h2,.gp-stats>div,.gp [role=status] {display:flex;align-items:center;gap:10px}
@@ -27,7 +27,7 @@
 .gp-stats p {font-size:.95rem}
 .gp-amount {font-size:2.35rem;letter-spacing:-.04em;font-weight:850;line-height:1.2;margin-top:23px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .gp-amount span {display:inline-flex;align-items:center;vertical-align:middle;gap:2px;color:#17675b;background:#e1f2ee;padding:6px 9px;border-radius:9px;letter-spacing:0;font-weight:800;font-size:.9rem}
-.gp .gp-wallet {background:#164e4d;color:#fff;position:relative;isolation:isolate;overflow:hidden;border:none}
+.gp .gp-wallet {background:var(--primary);color:#fff;position:relative;isolation:isolate;overflow:hidden;border:none}
 .gp-wallet>svg {position:absolute;bottom:-40px;right:0;width:215px;color:#67c9ba;opacity:.32;z-index:-1}
 .gp-wallet .gp-amount {margin-top:17px}
 .gp-wallet p,.gp-wallet h2 svg {color:#d2f1e8}

@@ -1,4 +1,9 @@
-export const ages = [10, 11, 12, 13, 14, 15];
+import { maximumChildAge, minimumChildAge } from '@/lib/child-age';
+
+export const ages = Array.from(
+  { length: maximumChildAge - minimumChildAge + 1 },
+  (_, index) => minimumChildAge + index,
+);
 
 export type KidProfile = {
   name: string;

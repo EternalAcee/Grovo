@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Bike, BookOpen, ChevronLeft, Coins, Flag, Flame, Gamepad2, GraduationCap, KeyRound, Plane, ShieldCheck, Smartphone, Sprout, Wallet } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowRight, Bike, BookOpen, ChevronLeft, Coins, Dumbbell, Flag, Flame, Gamepad2, GraduationCap, KeyRound, Plane, ShieldCheck, Smartphone, Sparkles, Sprout, Wallet } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { ages, readOnboarding, type KidProfile, type KidSpace } from './profile';
 
@@ -37,9 +38,9 @@ function Button({ children, onClick, kind = 'button', style = '' }: {
 const stages = ['', '#name', '#goal', '#interests', '#ready', '#dashboard'];
 const draftPrefix = 'grovo-onboarding:';
 const intro = [
-  { icon: BookOpen, title: 'Learn in small steps', detail: 'Explore real companies in short lessons.' },
-  { icon: Wallet, title: 'Practice with virtual money', detail: 'Try investing ideas with demo money.' },
-  { icon: ShieldCheck, title: 'Money Mode with family limits', detail: 'Your parent sets limits for your practice decisions.' },
+  { icon: Sparkles, title: 'Learn in small steps', detail: 'Short lessons with real companies.' },
+  { icon: Dumbbell, title: 'Practice with virtual money', detail: 'Try ideas with no real money at risk.' },
+  { icon: ShieldCheck, title: 'Money Mode, with family limits', detail: 'A parent sets the limits. Inside them, you decide.' },
 ];
 
 type Draft = {
@@ -273,7 +274,7 @@ export function KidFlow() {
     } finally { setBusy(false); }
   }
 
-  const title = stage === 0 ? 'Find your space' : stage === 4 ? 'Welcome to Grovo, ' + draft.name.trim() + '!' : headlines[stage - 1];
+  const title = stage === 0 ? 'Find your space' : stage === 4 ? 'You’re all set, ' + draft.name.trim() + '!' : headlines[stage - 1];
 
   return <div className="kp">
     <KidHeader />
@@ -300,7 +301,7 @@ export function KidFlow() {
               <div className="kp-title">
                 <h1>{title}</h1>
                 <p className="kp-subtitle">{stage === 0 ? 'Enter the email your parent used to set up your Grovo space.'
-                  : stage === 4 ? 'Here’s how your Grovo space works.' : subtitles[stage - 1]}</p>
+                  : stage === 4 ? 'Here’s how Grovo works.' : subtitles[stage - 1]}</p>
               </div>
               {stage === 0 && <label className="kp-field">Email address
                 <input type="email" name="email" autoComplete="email" maxLength={254}
@@ -346,7 +347,7 @@ export function KidFlow() {
                 </>}
 
               {stage === 4 && <>
-                <div className="kp-ready-icon" aria-hidden="true"><Sprout size={58} strokeWidth={1.45} /></div>
+                <Image className="kp-ready-plant" src="/onboarding-plant.png" alt="" width={100} height={162} unoptimized />
                 <ul className="kp-ready-list">
                   {intro.map(({ icon: Icon, title, detail }) => <li key={title}>
                     <span><Icon size={23} aria-hidden="true" /></span>

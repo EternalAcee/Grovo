@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, KeyRound, ShieldCheck } from 'lucide-react';
 import { ActionButton, MotionGroup, MotionItem } from './motion';
 import { parentDemoCode } from '@/lib/profiles';
@@ -13,6 +13,32 @@ export function ParentSteps() {
   const [busy, setBusy] = useState(false);
   const Icon = step === 'email' ? ShieldCheck : KeyRound;
 
+  useEffect(() => {
+    function restoreStep() {
+      const address = window.history.state?.parentEmail;
+      if (address) setEmail(address);
+      setStep(window.location.hash === '#code' && address ? 'code' : 'email');
+      setWrong(false);
+      setError('');
+      setBusy(false);
+    }
+
+    restoreStep();
+    window.addEventListener('popstate', restoreStep);
+    window.addEventListener('pageshow', restoreStep);
+    return () => {
+      window.removeEventListener('popstate', restoreStep);
+      window.removeEventListener('pageshow', restoreStep);
+    };
+  }, []);
+
+  function showCode() {
+    const state = { ...window.history.state, parentEmail: email };
+    window.history.replaceState(state, '', '/parent');
+    window.history.pushState(state, '', '/parent#code');
+    setStep('code');
+  }
+
   return (
     <MotionGroup className="access-wrap" key={step}>
       <MotionItem className="panel access-panel">
@@ -20,7 +46,7 @@ export function ParentSteps() {
         {step === 'email' && (
           <>
             <h1>Parent sign-in</h1>
-            <form method="post" onSubmit={event => { event.preventDefault(); setStep('code'); }}>
+            <form method="post" onSubmit={event => { event.preventDefault(); showCode(); }}>
               <label htmlFor="email">Email address</label>
               <input id="email" value={email} onChange={event => setEmail(event.target.value)} type="email" autoComplete="email" required maxLength={254} />
               <ActionButton type="submit" className="button button-primary">Continue <ArrowRight size={18} aria-hidden /></ActionButton>
@@ -41,6 +67,7 @@ export function ParentSteps() {
                   method: 'POST', headers: {'Content-Type':'application/json'},
                   body: JSON.stringify({op:'open', email, code}),
                 });
+                if (window.location.hash !== '#code') return;
                 if (res.ok) return window.location.assign('/parent/dashboard');
                 setError(res.status === 400 ? 'Check your email address.' : 'Could not open your space. Try again.');
               } catch { setError('Could not connect. Try again.'); }
