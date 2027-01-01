@@ -1,4 +1,5 @@
 import { maximumChildAge, minimumChildAge } from '@/lib/child-age';
+import type { Activity, Space } from '../parent/dashboard/space';
 
 export const ages = Array.from(
   { length: maximumChildAge - minimumChildAge + 1 },
@@ -15,10 +16,15 @@ export type KidProfile = {
 export type KidSpace = {
   scope: string;
   profile: KidProfile | null;
-  portfolioCents: number | null;
-  lessons: number;
-  streak: number;
+  activity: Activity[];
+  key: Pick<Space, 'active' | 'action' | 'month' | 'assets' | 'lessons' | 'allowance'>;
+  balanceCents: number;
 };
+
+export function kidSpace(scope: string, profile: KidProfile | null, settings: Omit<Space,'cents'>, balanceCents: number, activity: Activity[]): KidSpace {
+  const { active, action, month, assets, lessons, allowance } = settings;
+  return { scope, profile, key: { active, action, month, assets, lessons, allowance }, balanceCents, activity };
+}
 
 export function readOnboarding(value: unknown): KidProfile | null {
   if (!value || typeof value !== 'object') return null;

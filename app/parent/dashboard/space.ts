@@ -22,7 +22,7 @@ export const empty = {
 };
 export type Space = typeof empty;
 export type Activity = {at:string} & (
-  {kind:'lesson';topic:string} | {kind:'research';company:string} | {kind:'portfolio';valueCents:number}
+  {kind:'lesson';topic:string;lessonId?:string} | {kind:'research';company:string} | {kind:'portfolio';valueCents:number}
 );
 export type Snapshot = {space:Space|null; revision:number; activity:Activity[]};
 

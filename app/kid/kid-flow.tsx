@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import Image from 'next/image';
-import { ArrowRight, Bike, BookOpen, ChevronLeft, Coins, Dumbbell, Flag, Flame, Gamepad2, GraduationCap, KeyRound, Plane, ShieldCheck, Smartphone, Sparkles, Sprout, Wallet } from 'lucide-react';
+import { ArrowRight, Bike, ChevronLeft, Coins, Dumbbell, Gamepad2, GraduationCap, KeyRound, Plane, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 import { Brand } from '@/components/brand';
-import { ages, readOnboarding, type KidProfile, type KidSpace } from './profile';
+import { ages, readOnboarding, type KidSpace } from './profile';
+
+import { LearningDashboard } from './learning-dashboard';
+import { requestSpace } from './request-space';
 
 const goals = [
   { label: 'My dream trip', icon: Plane },
@@ -54,14 +57,6 @@ type Draft = {
 };
 
 const blank: Draft = { name: '', goal: '', otherGoal: '', selected: [], addInterest: false, otherInterest: '' };
-const eren: KidSpace = {
-  scope: 'demo',
-  profile: { name: 'Eren', age: 13, goal: 'My first $1,000', interests: ['Games', 'Phones & gadgets'] },
-  portfolioCents: 12800,
-  lessons: 12,
-  streak: 6,
-};
-
 function toProfile(draft: Draft) {
   return readOnboarding({
     name: draft.name, age: draft.age, goal: draft.goal === 'Other' ? draft.otherGoal : draft.goal,
@@ -83,57 +78,12 @@ function nextIncomplete(draft: Draft) {
   return 4;
 }
 
-type SpaceAction = { op: 'open'; email: string } | { op: 'load' } | { op: 'finish'; profile: KidProfile; scope: string };
-
-async function requestSpace(action: SpaceAction): Promise<KidSpace> {
-  const response = await fetch('/kid/space', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(action),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || 'Could not open your space. Try again.');
-  return result;
-}
-
 function KidHeader() {
   return <header className="kp-header"><div className="kp-header-inner"><Brand /></div></header>;
 }
 
-function KidHome({ space, demo = false }: { space: KidSpace; demo?: boolean }) {
-  const { profile, portfolioCents, lessons, streak } = space;
-  if (!profile) return null;
-  return <motion.section className="kp-home"
-    initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.24 }}>
-    <div className="kp-welcome">
-      <div><p>MY DASHBOARD{demo ? ' · DEMO' : ''}</p><h1>Hi, {profile.name}!</h1><span>Here’s what you’re working toward.</span></div>
-      <div className="kp-welcome-icon" aria-hidden="true"><Sprout size={63} strokeWidth={1.45} /></div>
-    </div>
-    <div className="kp-home-grid">
-      <article className="kp-home-card kp-goal">
-        <Flag size={22} aria-hidden="true" /><h2>My saving goal</h2>
-        <strong>{profile.goal}</strong>
-        {profile.interests.length > 0 && <div className="kp-dashboard-interests">
-          {profile.interests.map((interest) => <span key={interest}>{interest}</span>)}
-        </div>}
-      </article>
-      <article className="kp-home-card kp-wallet">
-        <Wallet size={22} aria-hidden="true" /><h2>Practice portfolio</h2>
-        {portfolioCents !== null ? <><strong>{(portfolioCents / 100).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</strong><p>Demo portfolio value</p></> : <p>No activity yet</p>}
-      </article>
-      <article className="kp-home-card kp-stats">
-        <h2>My learning</h2>
-        <div><BookOpen size={21} aria-hidden="true" /><b>{lessons}</b><span>Lessons completed</span></div>
-        <div><Flame size={21} aria-hidden="true" /><b>{streak}</b><span>Day streak</span></div>
-      </article>
-    </div>
-  </motion.section>;
-}
-
-
-
 export function KidDemo() {
-  return <div className="kp"><KidHeader /><main className="kp-main kp-dashboard" id="main-content"><KidHome space={eren} demo /></main></div>;
+  return <LearningDashboard demo />;
 }
 
 export function KidFlow() {
@@ -274,13 +224,14 @@ export function KidFlow() {
     } finally { setBusy(false); }
   }
 
+  if (!loading && stage === 5 && space?.profile) return <LearningDashboard key={space.scope} initial={space} />;
+
   const title = stage === 0 ? 'Find your space' : stage === 4 ? 'You’re all set, ' + draft.name.trim() + '!' : headlines[stage - 1];
 
   return <div className="kp">
     <KidHeader />
-    <main className={stage === 5 ? 'kp-main kp-dashboard' : 'kp-main'} id="main-content" ref={main} tabIndex={-1}>
+    <main className="kp-main" id="main-content" ref={main} tabIndex={-1}>
       {loading ? <p className="kp-loading" role="status">Opening your space…</p> :
-        stage === 5 && space ? <KidHome space={space} /> :
         <section className={'kp-form-area' + (stage === 0 ? ' kp-sign-in' : '')} aria-label={stage === 0 ? 'Kid sign-in' : 'Kid onboarding'}>
           {stage > 0 && <div className="kp-progress">
             <Button style="kp-back" onClick={back}><ChevronLeft size={24} aria-hidden="true" /><span className="sr-only">Back</span></Button>

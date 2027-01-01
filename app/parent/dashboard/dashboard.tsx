@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Bell, Check, ChevronRight, CircleDollarSign, Flame, GraduationCap, LayoutGrid, MapPin, Minus, Plus, Search, Settings, ShieldCheck, Wallet } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import { actions, months, goals, allowances, companies, notices, empty, validate, type Snapshot, type Space, type Activity } from './space';
-import { activitySummary, demoSnapshot } from './activity';
+import { activitySummary, demoKey, demoSnapshot, saveDemo } from './activity';
 
 const tabs = ['Overview', 'Limits', 'Add money', 'Settings'] as const;
 const tabHashes = ['', '#limits', '#add-money', '#settings'];
@@ -199,7 +199,12 @@ export function ParentDashboard({demo}:{demo:boolean}) {
   },[demo]);
 
   useEffect(()=>{
-    if(demo||setup||tab!=='Overview')return;
+    if(setup||tab!=='Overview')return;
+    if(demo) {
+      const sync = (event:StorageEvent) => { if(event.key===demoKey)setSaved(demoSnapshot()); };
+      window.addEventListener('storage',sync);
+      return ()=>window.removeEventListener('storage',sync);
+    }
     let ignore=false;
     async function refresh(){
       if(document.hidden)return;
@@ -249,7 +254,8 @@ export function ParentDashboard({demo}:{demo:boolean}) {
     if(issue)return setError(issue);
     setBusy(true);
     try {
-      const data=demo?{...saved,space:next}:await request({op,space:next,delta,scope:saved.scope,revision:saved.revision});
+      const data=demo?{...demoSnapshot(),space:next}:await request({op,space:next,delta,scope:saved.scope,revision:saved.revision});
+      if(demo) saveDemo(data);
       setSaved(data);setDraft(data.space??empty);setAmount(0);setCustom('');setStatus(message);
       if(setup){setTab('Overview');window.scrollTo({top:0,behavior:'instant'});}
     } catch(e){setError(e instanceof Error?e.message:'Could not save. Try again.');}

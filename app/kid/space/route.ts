@@ -1,18 +1,18 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { fromSameOrigin, normalizeEmail, readKidProfile, rememberKid, signCookie } from '@/lib/practice-access';
-import { activitySummary } from '@/app/parent/dashboard/activity';
-import type { Activity } from '@/app/parent/dashboard/space';
-import { readOnboarding, type KidProfile, type KidSpace } from '../profile';
+import type { Activity, Space } from '@/app/parent/dashboard/space';
+import { kidSpace, readOnboarding, type KidProfile } from '../profile';
+import { lessons } from '../lessons';
 
-type Row = { kid_profile: KidProfile | null; activity: Activity[] };
+type Row = { kid_profile: KidProfile | null; activity: Activity[]; settings: Omit<Space,'cents'>; balance_cents: number };
 const missing = 'Email not found. Ask your parent to create a space for you.';
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
 export async function POST(request: NextRequest) {
   if (!fromSameOrigin(request)) return fail(403, 'Refresh the page and try again.');
   const body = await request.json().catch(() => null);
-  if (!body || !['open', 'load', 'finish'].includes(body.op)) return fail(400, 'Try again.');
+  if (!body || !['open', 'load', 'finish', 'lesson'].includes(body.op)) return fail(400, 'Try again.');
   try {
     const open = body.op === 'open';
     const email = open ? normalizeEmail(body.email) : readKidProfile()?.email;
@@ -23,12 +23,21 @@ export async function POST(request: NextRequest) {
       global: { fetch: (url, options) => fetch(url, { ...options, cache: 'no-store' }) },
     });
     const table = () => db.from('parent_dashboards');
-    const fields = 'kid_profile,activity';
+    const fields = 'kid_profile,activity,settings,balance_cents';
+    const scope = signCookie('kid-onboarding', email);
+    if (body.op === 'lesson') {
+      if (body.scope !== scope) return fail(409, 'Your space changed. Enter your email again.');
+      const lesson = lessons.find(item => item.id === body.id);
+      if (!lesson || body.choice !== lesson.quiz[2]) return fail(400, 'Check your answer and try again.');
+      const saved = await db.rpc('record_kid_lesson', {
+        child_email: email, lesson_id: lesson.id, lesson_topic: lesson.title,
+      });
+      if (saved.error) return fail(503, 'Could not save this lesson. Please try again.');
+    }
     const { data, error } = await table().select(fields).eq('settings->>email', email).maybeSingle<Row>();
     if (error) throw error;
     if (!data) return fail(404, missing);
 
-    const scope = signCookie('kid-onboarding', email);
     let row = data;
     if (body.op === 'finish') {
       if (body.scope !== scope) return fail(409, 'Your space changed. Enter your email again.');
@@ -49,11 +58,7 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    const { lessons, streak, days } = activitySummary(row.activity);
-    const result: KidSpace = {
-      scope, profile: row.kid_profile, lessons, streak,
-      portfolioCents: days.flatMap(day => day.values).at(-1) ?? null,
-    };
+    const result = kidSpace(scope, row.kid_profile, row.settings, row.balance_cents, row.activity);
     const response = NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
     if (open) rememberKid(response, request, email);
     return response;
