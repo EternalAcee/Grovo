@@ -74,7 +74,12 @@ export async function POST(req:NextRequest) {
     const write = old ? table().update(row).eq('owner_key',owner).eq('revision',body.revision)
       : table().insert({...row,owner_key:owner});
     const saved = await write.select(fields).maybeSingle();
-    if (saved.error?.code==='23505') return conflict();
+    if (saved.error?.code==='23505') {
+      if (saved.error.message.includes('parent_dashboards_child_email_idx')) {
+        return fail(409,'That child’s email is already linked to a space.');
+      }
+      return conflict();
+    }
     if (saved.error) throw saved.error;
     if (!saved.data) return conflict();
     return result(saved.data);

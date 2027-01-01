@@ -1,0 +1,27 @@
+export const ages = [10, 11, 12, 13, 14, 15];
+
+export type KidProfile = {
+  name: string;
+  age: number;
+  goal: string;
+  interests: string[];
+};
+
+export type KidSpace = {
+  scope: string;
+  profile: KidProfile | null;
+  portfolioCents: number | null;
+  lessons: number;
+  streak: number;
+};
+
+export function readOnboarding(value: unknown): KidProfile | null {
+  if (!value || typeof value !== 'object') return null;
+  const { name, age, goal, interests } = value as Partial<KidProfile>;
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 60) return null;
+  if (typeof age !== 'number' || !ages.includes(age)) return null;
+  if (typeof goal !== 'string' || !goal.trim() || goal.trim().length > 80) return null;
+  if (!Array.isArray(interests) || interests.length > 7 ||
+      !interests.every(item => typeof item === 'string' && item.trim().length > 0 && item.trim().length <= 70)) return null;
+  return { name: name.trim(), age, goal: goal.trim(), interests: [...new Set(interests.map(item => item.trim()))] };
+}
