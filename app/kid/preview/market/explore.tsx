@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, ChevronLeft, Globe2, Lightbulb, Search, ShieldCheck, TriangleAlert, X } from 'lucide-react';
 import type { Space } from '@/app/parent/dashboard/space';
 import { assets, money, pct, type Asset, type Period, periods } from './assets';
-import { type Feed, pointsFor, percent, stamp, dates } from './feed';
+import { type Feed, pointsFor, percent, dates } from './feed';
 import { Guide, Line, Logo, Storefront } from './art';
 import { limits, type Ledger } from './portfolio';
 
@@ -23,9 +23,8 @@ export function Toggle({practice,select}:{practice:boolean;select?:(p:boolean)=>
 }
 export function Explore({data,open,query,search,category,pick}:{data:Feed;open:(s:string)=>void;query:string;search:(s:string)=>void;category:string;pick:(s:string)=>void}){
   const filtered=assets.filter(a=>(category==='All'||a.industry===(category==='More'?'Funds':category))&&[a.name,a.industry,a.caption,a.symbol].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
-  const when=Object.values(data.prices).find(q=>!!q)?.t;
   return <>
-    <div className="mx-between mx-title"><h1>Explore</h1>{data.simulated?<small>Demo data</small>:when&&<small>Finnhub · {stamp(when)}</small>}</div>
+    <div className="mx-between mx-title"><h1>Explore</h1>{data.simulated&&<small>Demo data</small>}</div>
     <label className="mx-search"><Search size={20}/><input value={query} onChange={e=>search(e.target.value)} aria-label="Search companies" placeholder="Search companies, tickers, industries…"/>
       {query&&<button onClick={()=>search('')} aria-label="Clear search"><X size={19}/></button>}</label>
     <div className="mx-chips">{['All','Technology','Consumer','Retail','More'].map(c=>
@@ -42,16 +41,19 @@ export function Explore({data,open,query,search,category,pick}:{data:Feed;open:(
       </motion.button>
     })}</section>
     {!filtered.length&&<p className="gl-card mx-box">No companies found. Try a different name or category.</p>}
-    {!data.simulated&&<p className="mx-source">Latest quotes from Finnhub · Price history from Yahoo Finance</p>}
   </>;
 }
 
 export function Funds({family,book,symbol}:{family:Space;book:Ledger;symbol:string}){
-  const {remaining,cash,available}=limits(family,book);
+  const {remaining,cash}=limits(family,book);
   const allowed=family.assets.includes(symbol);
   return <div className="gl-card mx-box mx-funds">
-    <div className="mx-between"><strong>Available to invest</strong><span className="mx-chip">Demo money</span><b>{money((family.active?cash:0)/100)}</b></div>
-    <p><ShieldCheck size={17}/>{family.active?'Up to '+money(family.action)+' per action · '+money(remaining/100)+' left this month. '+(allowed?'You can use up to '+money(Math.min(family.action,available/100))+' at once inside your Key.':'Ask your parent before investing in '+symbol+'.'):'Money Mode is off. Your parent can turn it on.'}</p>
+    <div className="mx-between"><strong>Demo balance</strong><b>{money(cash/100)}</b></div>
+    {family.active?<div className="mx-fund-limits">
+      <span>Per action <b>{money(family.action)}</b></span>
+      <span>Left this month <b>{money(remaining/100)}</b></span>
+    </div>:<p>Money Mode is off.</p>}
+    {family.active&&!allowed&&<p><ShieldCheck size={15}/>Ask your parent before investing in {symbol}.</p>}
   </div>
 }
 
@@ -69,7 +71,6 @@ export function Detail({asset:a,data,back,practice,toggle,family,book,review}:{a
       <Timebar range={range} pick={pick}/>
       <Line points={points} down={(diff??0)<0}/>
       <div className="mx-axis">{dates(points,range).map(d=><span key={d}>{d}</span>)}</div>
-      {!data.simulated&&<p className="mx-source">{q?'Finnhub · '+stamp(q.t):'Quote unavailable'} · History from Yahoo Finance</p>}
     </div>
     <div className="mx-about">
       <div className="mx-about-top"><Guide/><h2>{a.industry==='Funds'?'What does this fund do?':'What does this company do?'}</h2><p>{a.about}</p></div>

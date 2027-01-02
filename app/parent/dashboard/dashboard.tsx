@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Bell, Check, ChevronRight, CircleDollarSign, Flame, GraduationCap, LayoutGrid, MapPin, Minus, Plus, Search, Settings, ShieldCheck, Wallet } from 'lucide-react';
+import type {Ticket} from '@/app/kid/preview/market/portfolio';
 import { Brand } from '@/components/brand';
 import { actions, months, goals, allowances, companies, notices, empty, validate, type Snapshot, type Space, type Activity } from './space';
 import { activitySummary, demoKey, demoSnapshot, saveDemo } from './activity';
@@ -165,7 +166,7 @@ function Progress({space:s,activity,go}:{space:Space;activity:Activity[];go:(t:T
   </>;
 }
 
-type Saved = Snapshot & {scope?:string};
+type Saved = Snapshot & {scope?:string;requests?:Ticket[]};
 async function request(body:Record<string,unknown>):Promise<Saved> {
   const response=await fetch('/parent/space',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(response.status===401)window.location.replace('/parent');
@@ -214,7 +215,7 @@ export function ParentDashboard({demo}:{demo:boolean}) {
       } catch { /* Retain the last saved overview while offline. */ }
     }
     window.addEventListener('focus',refresh);
-    const timer=window.setInterval(refresh,60000);
+    const timer=window.setInterval(refresh,15000);
     return ()=>{ignore=true;window.clearInterval(timer);window.removeEventListener('focus',refresh);};
   },[demo,setup,tab]);
 
@@ -261,6 +262,17 @@ export function ParentDashboard({demo}:{demo:boolean}) {
     } catch(e){setError(e instanceof Error?e.message:'Could not save. Try again.');}
     finally{setBusy(false);}
   }
+  async function respond(id:string, status:'allowed'|'denied'){
+    if(!saved || busy || demo) return;
+    clear();
+    setBusy(true);
+    try {
+      const next=await request({op:'decision',id,status,scope:saved.scope,revision:saved.revision});
+      setSaved(next);
+      setStatus(status==='allowed'?'Approved once. Your child can now confirm.':'Request denied.');
+    } catch(e){ setError(e instanceof Error?e.message:'Could not save your decision.'); }
+    finally { setBusy(false); }
+  }
   function selectedCents(){
     if(amount===-1&&!/^\d+(\.\d{1,2})?$/.test(custom))return NaN;
     return Math.round((amount===-1?Number(custom):amount)*100);
@@ -305,7 +317,19 @@ export function ParentDashboard({demo}:{demo:boolean}) {
           <div className="gp-label">{space?space.parent+' · Parent':'Parent dashboard'}</div>
           <h1>{heading}</h1>
         </motion.div>
-        {space && tab==='Overview'? <Progress space={space} activity={saved.activity} go={go}/> :
+        {space && tab==='Overview'? <>
+          {notice}
+          {saved.requests?.map(r=><Panel key={r.id}>
+            <h2>{space.name} requested {currency(r.cents/100)} in {r.symbol}</h2>
+            <p>{r.reasons.map(reason=>reason.replace('your Key','the Key').replace('Your limit','The limit').replace('You have',space.name+' has')).join(' ')}</p>
+            {r.note&&<p style={{overflowWrap:'anywhere'}}>“{r.note}”</p>}
+            <div className="gp-money-actions">
+              <button className="gp-remove" disabled={busy} onClick={()=>respond(r.id,'denied')}>Deny</button>
+              <button className="gp-primary" disabled={busy||!space.active||space.cents<r.cents} onClick={()=>respond(r.id,'allowed')}>Allow once</button>
+            </div>
+          </Panel>)}
+          <Progress space={space} activity={saved.activity} go={go}/>
+        </> :
         space && tab==='Add money'? <>
           <Balance space={space}/>
           <Panel>

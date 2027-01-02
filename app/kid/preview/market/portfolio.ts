@@ -4,7 +4,7 @@ import type { Space } from '@/app/parent/dashboard/space';
 export type Order={symbol:string; cents:number; note:string};
 export type Ticket=Order & {id:string;status:'pending'|'allowed'|'denied'|'used';reasons:string[]};
 export type Lot={symbol:string; cents:number; at:number; shares?:number; exception?:boolean; seed?:boolean};
-export type Ledger={lots:Lot[]; requests:Ticket[]};
+export type Ledger={lots:Lot[]; requests:Ticket[]; settled?:boolean};
 export const previewKey='grovo:market-review:v1';
 export function initialLedger(empty:boolean,now=new Date()):Ledger {
   if(empty)return {lots:[],requests:[]};
@@ -20,9 +20,9 @@ export function readLedger(empty:boolean,key=previewKey):Ledger {
   return initialLedger(empty);
 }
 export function limits(family:Space, book:Ledger, now=new Date()){
-  const start=new Date(now.getFullYear(),now.getMonth(),1).getTime();
+  const start=book.settled?Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),1):new Date(now.getFullYear(),now.getMonth(),1).getTime();
   const spent=book.lots.reduce((sum,l)=>sum+(l.at>=start?l.cents:0),0);
-  const cash=family.cents-book.lots.reduce((sum,l)=>sum+(l.seed?0:l.cents),0);
+  const cash=book.settled?family.cents:family.cents-book.lots.reduce((sum,l)=>sum+(l.seed?0:l.cents),0);
   const remaining=Math.max(0,family.month*100-spent);
   return {cash,remaining,available:family.active?Math.min(cash,remaining):0};
 }
@@ -39,7 +39,7 @@ export function invest(order:Order,family:Space,book:Ledger,price:number,permiss
   if (!family.active || !Number.isSafeInteger(order.cents) || order.cents<=0 || order.cents>limits(family,book).cash ||
     !Number.isFinite(price) || price<=0 || (permission&&!ticket) || (!ticket&&rules(order,family,book).length))return null;
   const lot={symbol:order.symbol,cents:order.cents,at:Date.now(),shares:order.cents/100/price,exception:!!ticket};
-  return {lots:[...book.lots,lot],requests:book.requests.map(r=>r===ticket?{...r,status:'used'}:r)};
+  return {...book,lots:[...book.lots,lot],requests:book.requests.map(r=>r===ticket?{...r,status:'used'}:r)};
 }
 export const symbolsOf=(lots:Lot[])=>[...new Set(lots.map(l=>l.symbol))];
 export function cost(lots:Lot[]){return lots.reduce((s,l)=>s+l.cents,0)/100;}

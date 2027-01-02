@@ -7,7 +7,8 @@ import { ArrowRight, Bike, ChevronLeft, Coins, Dumbbell, Gamepad2, GraduationCap
 import { Brand } from '@/components/brand';
 import { ages, readOnboarding, type KidSpace } from './profile';
 
-import { LearningDashboard } from './learning-dashboard';
+import Market from './preview/market/market';
+import './preview/market/market.css';
 import { requestSpace } from './request-space';
 
 const goals = [
@@ -82,10 +83,6 @@ function KidHeader() {
   return <header className="kp-header"><div className="kp-header-inner"><Brand /></div></header>;
 }
 
-export function KidDemo() {
-  return <LearningDashboard demo />;
-}
-
 export function KidFlow() {
   const [stage, setStage] = useState(0);
   const [direction, setDirection] = useState(1);
@@ -132,7 +129,7 @@ export function KidFlow() {
     async function restore() {
       const run = ++generation;
       const hash = window.location.hash;
-      const wanted = stages.indexOf(hash);
+      const wanted = hash.startsWith('#dashboard/') ? 5 : stages.indexOf(hash);
       if (wanted <= 0) { show(0); setLoading(false); return; }
       setLoading(!cache.current);
       try {
@@ -224,7 +221,7 @@ export function KidFlow() {
     } finally { setBusy(false); }
   }
 
-  if (!loading && stage === 5 && space?.profile) return <LearningDashboard key={space.scope} initial={space} />;
+  if (!loading && stage === 5 && space?.profile) return <Market key={space.scope} initial="home" empty={false} simulated child={space} />;
 
   const title = stage === 0 ? 'Find your space' : stage === 4 ? 'You’re all set, ' + draft.name.trim() + '!' : headlines[stage - 1];
 

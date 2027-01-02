@@ -1,3 +1,4 @@
+import type {Ledger} from './preview/market/portfolio';
 import { maximumChildAge, minimumChildAge } from '@/lib/child-age';
 import type { Activity, Space } from '../parent/dashboard/space';
 
@@ -19,6 +20,8 @@ export type KidSpace = {
   activity: Activity[];
   key: Pick<Space, 'active' | 'action' | 'month' | 'assets' | 'lessons' | 'allowance'>;
   balanceCents: number;
+  revision?: number;
+  market?: Ledger;
 };
 
 export function kidSpace(scope: string, profile: KidProfile | null, settings: Omit<Space,'cents'>, balanceCents: number, activity: Activity[]): KidSpace {

@@ -1,6 +1,7 @@
+import type {MarketAction} from './preview/market/family';
 import type { KidProfile, KidSpace } from './profile';
 
-type SpaceAction = { op: 'open'; email: string } | { op: 'load' } | { op: 'finish'; profile: KidProfile; scope: string }
+type SpaceAction = MarketAction | { op: 'open'; email: string } | { op: 'load' } | { op: 'finish'; profile: KidProfile; scope: string }
   | { op: 'lesson'; id: string; choice: number; scope: string };
 
 export async function requestSpace(action: SpaceAction): Promise<KidSpace> {

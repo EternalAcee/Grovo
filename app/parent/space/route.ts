@@ -1,3 +1,4 @@
+import {decide, familyLedger, type FamilySettings} from '@/app/kid/preview/market/family';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { fromSameOrigin, normalizeEmail, privateCookie, signCookie } from '@/lib/practice-access';
@@ -38,8 +39,12 @@ export async function POST(req:NextRequest) {
     if (!owner || proof !== signCookie('parent-session',owner)) return fail(401,'Sign in again.');
     const fields = 'settings,balance_cents,revision,activity';
     const scope = signCookie('tab',owner);
-    const result = (row:any) => NextResponse.json({scope,revision:row?.revision??0,activity:row?.activity??[],
-      space:row?{...row.settings,cents:row.balance_cents}:null});
+    const result = (row:any) => {
+      const {market,...settings} = (row?.settings ?? {}) as FamilySettings;
+      return NextResponse.json({scope,revision:row?.revision??0,activity:row?.activity??[],
+        requests:market?.requests.filter(r=>r.status==='pending') ?? [],
+        space:row?{...settings,cents:row.balance_cents}:null});
+    };
     const current = await table().select(fields).eq('owner_key',owner).maybeSingle();
     if (current.error) throw current.error;
     if (body.op==='load') return result(current.data);
@@ -55,6 +60,10 @@ export async function POST(req:NextRequest) {
       settings = {parent:s.parent,name:s.name,email,active:s.active,action:s.action,month:s.month,
         assets:s.assets,lessons:s.lessons,alerts:s.alerts,allowance:s.allowance};
       cents = s.cents;
+    } else if (old && body.op==='decision') {
+      const market=decide(familyLedger(old),body.id,body.status,{...old,cents});
+      if(!market) return fail(409,'Check the request, balance and Money Mode before approving.');
+      settings={...old,market};
     } else if (old && body.op==='money') {
       if (!Number.isSafeInteger(body.delta) || !body.delta) return fail(400,'Check the amount.');
       cents += body.delta;

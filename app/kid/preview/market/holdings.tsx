@@ -65,6 +65,7 @@ function Holdings({totals,range}:{totals:Totals;range:Period}){
 }
 export function HoldingsPage({family,book,data,view}:{family:Space;book:Ledger;data:Feed;view:(s:string)=>void}){
   const [range,pick]=useState<Period>('1M');
+  const [expanded,setExpanded]=useState(false);
   const lots=withShares(book.lots,data.daily);
   const {cash,remaining,available}=limits(family,book);
   const totals=portfolio(lots,data.prices,range==='1D'?data.intraday:data.daily,range);
@@ -75,11 +76,16 @@ export function HoldingsPage({family,book,data,view}:{family:Space;book:Ledger;d
     <Requests book={book} view={view}/>
     <Timebar all range={range} pick={pick}/>
     <section className="gl-balance mx-summary">
-      <div className="gl-balance-top"><h2>Total value of investments</h2><small>{data.simulated?'Demo data':'Demo money'}</small></div>
+      <div className="gl-balance-top"><h2>Investments</h2><small>{data.simulated?'Demo data':'Demo money'}</small></div>
       <div className="gl-total">{value===null?'—':money(value)}</div>
-      <div className="mx-pair"><div>Demo money balance<b>{money(cash/100)}</b></div><div>Available this month<b>{money(available/100)}</b></div></div>
+      <div className="mx-pair"><div>Demo balance<b>{money(cash/100)}</b></div><div>Available this month<b>{money(available/100)}</b></div></div>
+      {lots.length>0&&<button type="button" className="mx-chart-toggle" aria-expanded={expanded} aria-controls="portfolio-chart" onClick={()=>setExpanded(!expanded)}>
+        {expanded?'Hide chart':'Show chart'} <ChevronDown size={15}/>
+      </button>}
+      <div id="portfolio-chart" hidden={!expanded}>
       {chart.length>1?<><Line white points={chart}/><div className="mx-axis">{dates(chart,range).map(d=><span key={d}>{d}</span>)}</div></>:
         <p className="mx-nochart">{!lots.length?'No activity yet':value===null?'Waiting for price history':'No earlier values in this period'}</p>}
+      </div>
       <div className="mx-profit" aria-live="polite"><span>{periodName[range]} · Profit / loss</span>
         <b>{delta!==null&&change!==null?signed(delta)+' ('+pct(change)+')':'—'}</b></div>
     </section>
@@ -87,11 +93,9 @@ export function HoldingsPage({family,book,data,view}:{family:Space;book:Ledger;d
     <Holdings totals={totals} range={range}/>
     <section className="gl-card mx-box mx-limits">
       <div className="mx-between"><h2>My limits</h2><span className="mx-tag"><ShieldCheck size={16}/>{family.active?'Active':'Off'}</span></div>
-      <div className="mx-rule">Inside your Key, you decide. Outside it, you can ask for one-time permission. Your limits stay the same.</div>
       <div><CircleDollarSign/>Per action<b>{family.action?'Up to '+money(family.action):'—'}</b></div>
       <div><CalendarDays/>Per month<b>{family.month?'Up to '+money(family.month):'—'}<small>{money(remaining/100)} left</small></b></div>
       <div><Store/>Companies allowed<b>{family.assets.length} assets<small>{family.assets.join(' · ')}</small></b></div>
     </section>
-    {!data.simulated&&<p className="mx-source">Latest quotes from Finnhub · Price history from Yahoo Finance</p>}
   </div>;
 }

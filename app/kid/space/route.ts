@@ -1,18 +1,20 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
 import { fromSameOrigin, normalizeEmail, readKidProfile, rememberKid, signCookie } from '@/lib/practice-access';
-import type { Activity, Space } from '@/app/parent/dashboard/space';
+import type { Activity } from '@/app/parent/dashboard/space';
 import { kidSpace, readOnboarding, type KidProfile } from '../profile';
 import { lessons } from '../lessons';
 
-type Row = { kid_profile: KidProfile | null; activity: Activity[]; settings: Omit<Space,'cents'>; balance_cents: number };
+import {familyLedger, trade, type FamilySettings} from '../preview/market/family';
+
+type Row = { revision:number; kid_profile: KidProfile | null; activity: Activity[]; settings: FamilySettings; balance_cents: number };
 const missing = 'Email not found. Ask your parent to create a space for you.';
 const fail = (status: number, error: string) => NextResponse.json({ error }, { status });
 
 export async function POST(request: NextRequest) {
   if (!fromSameOrigin(request)) return fail(403, 'Refresh the page and try again.');
   const body = await request.json().catch(() => null);
-  if (!body || !['open', 'load', 'finish', 'lesson'].includes(body.op)) return fail(400, 'Try again.');
+  if (!body || !['open', 'load', 'finish', 'lesson', 'request', 'trade'].includes(body.op)) return fail(400, 'Try again.');
   try {
     const open = body.op === 'open';
     const email = open ? normalizeEmail(body.email) : readKidProfile()?.email;
@@ -23,7 +25,7 @@ export async function POST(request: NextRequest) {
       global: { fetch: (url, options) => fetch(url, { ...options, cache: 'no-store' }) },
     });
     const table = () => db.from('parent_dashboards');
-    const fields = 'kid_profile,activity,settings,balance_cents';
+    const fields = 'revision,kid_profile,activity,settings,balance_cents';
     const scope = signCookie('kid-onboarding', email);
     if (body.op === 'lesson') {
       if (body.scope !== scope) return fail(409, 'Your space changed. Enter your email again.');
@@ -58,8 +60,23 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    if (body.op === 'request' || body.op === 'trade') {
+      if(!row.kid_profile || body.scope !== scope) return fail(403,'Open your space again.');
+      const conflict = () => fail(409,'Your balance or Key changed. Review the details and try again.');
+      if (body.revision !== row.revision) return conflict();
+      const result = trade(body,{...row.settings,cents:row.balance_cents},familyLedger(row.settings));
+      if ('error' in result) return fail(400,result.error);
+      // Compare the revision in the same write that spends cash and consumes an approval.
+      const saved = await table().update({
+        settings:{...row.settings,market:result.book}, balance_cents:result.balance, revision:row.revision+1,
+      }).eq('settings->>email',email).eq('revision',row.revision).select(fields).maybeSingle<Row>();
+      if(saved.error) throw saved.error;
+      if(!saved.data) return conflict();
+      row=saved.data;
+    }
+
     const result = kidSpace(scope, row.kid_profile, row.settings, row.balance_cents, row.activity);
-    const response = NextResponse.json(result, { headers: { 'Cache-Control': 'no-store' } });
+    const response = NextResponse.json({...result, revision:row.revision, market:familyLedger(row.settings)}, { headers: { 'Cache-Control': 'no-store' } });
     if (open) rememberKid(response, request, email);
     return response;
   } catch {

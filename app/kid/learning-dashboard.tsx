@@ -103,7 +103,7 @@ type PreviewFunds = Ledger & { cash: number };
 
 function MoneyCard({ space, mode, setMode, previewFunds }: { previewFunds?: PreviewFunds; space?: KidSpace; mode: Mode; setMode: (mode: Mode) => void }) {
   const demo = space?.scope === 'demo';
-  const preview = demo && mode === 'Money' ? previewFunds : undefined;
+  const preview = mode === 'Money' ? previewFunds : undefined;
   const data: Ledger = preview ?? (demo ? demoLedger(mode) : { entries: [] });
   const key = space?.key;
   const paused = mode === 'Money' && key && !key.active;
@@ -114,7 +114,7 @@ function MoneyCard({ space, mode, setMode, previewFunds }: { previewFunds?: Prev
   const now = new Date();
   const spentThisMonth = data.entries.reduce((sum, entry) => {
     const date = new Date(entry.date);
-    return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
+    return (demo ? date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() : date.getUTCFullYear() === now.getUTCFullYear() && date.getUTCMonth() === now.getUTCMonth())
       ? sum + entry.invested : sum;
   }, 0);
   const balance = mode === 'Practice' && practice
@@ -330,12 +330,14 @@ function LessonScreen({ lesson, run, setRun, finish, retry, exit, next, saving, 
   </section>;
 }
 
-export function LearningDashboard({ initial, demo = false, previewName = '', previewTab, previewGo, previewFunds }: {
+export function LearningDashboard({ initial, demo = false, previewName = '', previewTab, previewGo, previewFunds, onUpdate }: {
+  onUpdate?: (next:KidSpace)=>void;
   previewFunds?: PreviewFunds;
   initial?: KidSpace; demo?: boolean; previewName?: string;
   previewTab?: 'Home' | 'Learn'; previewGo?: (page: string) => void;
 }) {
   const [space, setSpace] = useState(initial);
+  useEffect(()=>{ if(initial)setSpace(initial); },[initial]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const name = space?.profile?.name ?? previewName;
@@ -357,7 +359,7 @@ export function LearningDashboard({ initial, demo = false, previewName = '', pre
       window.addEventListener('storage', sync);
       return () => window.removeEventListener('storage', sync);
     }
-    if (!initial || run) return;
+    if (!initial || run || previewGo) return;
     let ignore = false;
     let pending = false;
     async function refresh() {
@@ -412,6 +414,7 @@ export function LearningDashboard({ initial, demo = false, previewName = '', pre
       if (initial) {
         const saved = await requestSpace({ op: 'lesson', scope: initial.scope, id: lesson.id, choice: run.choice });
         setSpace(saved);
+        onUpdate?.(saved);
       } else if (demo) {
         setSpace(demoSpace(lesson));
       } else {

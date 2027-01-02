@@ -8,8 +8,8 @@ import { type Ledger, type Order, type Ticket, limits, rules } from './portfolio
 import { Logo } from './art';
 import { Funds } from './explore';
 
-type ReviewProps={simulated:boolean;family:Space;book:Ledger;asset:Asset;quote?:Quote;practice:boolean;back:()=>void;submit:(order:Order,id?:string)=>void;ticket?:Ticket;parent:()=>void;portfolio:()=>void};
-export function Review({simulated,family,book,asset,quote,practice,back,submit,ticket,parent,portfolio}:ReviewProps) {
+type ReviewProps={simulated:boolean;family:Space;book:Ledger;asset:Asset;quote?:Quote;practice:boolean;back:()=>void;submit:(order:Order,id?:string)=>void;ticket?:Ticket;parent?:()=>void;pending:boolean;portfolio:()=>void};
+export function Review({pending,simulated,family,book,asset,quote,practice,back,submit,ticket,parent,portfolio}:ReviewProps) {
   const [value,set]=useState(ticket?String(ticket.cents/100):'5');
   const [note,edit]=useState(ticket?.note??'');
   const [practiced,show]=useState(false);
@@ -38,11 +38,11 @@ export function Review({simulated,family,book,asset,quote,practice,back,submit,t
     {outside&&<div className="mx-notice"><strong>Ask your parent first</strong>{reasons.map(r=><p key={r}>{r}</p>)}</div>}
     {problem&&!locked&&<p className="mx-loss" role="alert">{problem}</p>}
     {locked?<><button className="mx-primary" onClick={ticket.status==='denied'?back:portfolio}>{ticket.status==='denied'?'Back to company':'View portfolio'}</button>
-      {ticket.status==='pending'&&<button className="mx-link" onClick={parent}>Preview James’s requests <ArrowRight size={16}/></button>}</>
+      {ticket.status==='pending'&&parent&&<button className="mx-link" onClick={parent}>Preview James’s requests <ArrowRight size={16}/></button>}</>
       :practiced?<div className="mx-notice allowed" role="status"><strong>Practice complete</strong><p>Your Money balance and Key stayed the same.</p><button onClick={back} className="mx-link">Back</button></div>
       :<div className="mx-actions">
         {outside&&<button className="mx-outline" onClick={back}>Ignore</button>}
-        <motion.button whileTap={{scale:.98}} className="mx-primary" disabled={!!problem} onClick={()=>practice?show(true):submit(order,ticket?.id)}>
+        <motion.button whileTap={{scale:.98}} className="mx-primary" disabled={!!problem||pending} onClick={()=>practice?show(true):submit(order,ticket?.id)}>
           {outside?'Send request to parent':practice?'Practice this':'Invest '+(valid?'$'+Number(value):'')} <ArrowRight size={17}/>
         </motion.button>
       </div>}
