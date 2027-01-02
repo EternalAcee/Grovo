@@ -1,0 +1,73 @@
+.pf {max-width:710px;margin:auto;display:flex;flex-direction:column;gap:16px;overflow-wrap:anywhere}
+.pf-heading,.pf-row,.pf-between,.pf-guardian b,.pf-connected,.pf-out,.pf-challenge strong {display:flex;align-items:center;gap:9px}
+.pf-heading {min-height:44px}
+.pf-heading .kp-back {margin-left:-10px}
+.pf-between {justify-content:space-between}
+.pf-row {gap:16px}
+.pf-avatar {width:68px;height:auto;flex:none;border-radius:50%}
+.pf-grow {min-width:0;flex:1}
+.pf .pf-identity h2 {display:flex;align-items:center;gap:10px;font-size:1.36rem}
+.pf-identity h2 small {flex:none;letter-spacing:0}
+.pf-card {padding:19px 22px}
+.pf-card p,.pf-guardian li {font-size:.94rem;color:var(--sub);font-weight:610;line-height:1.55;margin-top:6px}
+.pf-pills {display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.pf-pills span {border-radius:99px;background:#e9f5f1;color:#21645f;font-size:.82rem;font-weight:750;padding:4px 11px}
+.pf-menu {overflow:hidden}
+.pf-menu button {display:flex;align-items:center;gap:15px;padding:14px 21px;width:100%;text-align:left}
+.pf-menu button+button,.pf-card dl>div {border-top:1px solid #e7eeeb}
+.pf-menu button:hover {background:#f6fbfa}
+.pf-menu button>svg {color:#657778;flex:none}
+.pf-menu small,.pf-badges small,.pf-end,.pf-stats small {display:block;margin-top:2px}
+.pf-menu b {font-size:1rem}
+.pf-tile {display:grid;place-items:center;width:43px;height:43px;border-radius:50%;flex:none}
+.pf-out {align-self:center;min-height:44px;color:var(--sub);font-weight:800;padding:0 15px}
+.pf-out:hover {color:var(--primary)}
+.pf-connected {color:#21704e;margin-top:4px;gap:6px;font-size:.92rem}
+.pf-guardian ul {list-style:disc;padding-left:22px;margin:8px 0 20px}
+.pf-guardian svg {color:#278c89;flex:none}
+.pf-card dl {margin-top:16px}
+.pf-card dl>div {padding:12px 0}
+.pf-card dd {font-weight:850}
+.pf .pf-editor {min-height:0;text-align:center;--kp-border:var(--border)}
+.pf-editor .kp-custom {text-align:left}
+.pf-editor .mx-primary {margin-top:22px}
+.pf-editor h2 {margin:8px 0}
+.pf-editor p {color:var(--sub)}
+.pf-meter {height:9px;background:#e9efec;width:100%;overflow:hidden;border-radius:20px;margin:10px 0 6px}
+.pf-meter>div {height:100%;border-radius:inherit;background:linear-gradient(95deg,#41ae89,#278c89)}
+.pf-end {text-align:right}
+.pf-center,.pf-stats {text-align:center}
+.pf-badges {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:26px 12px;text-align:center;padding:8px 0}
+.pf-badges b {font-size:.95rem}
+.pf-badges small {font-size:.81rem}
+.pf-medal {display:grid;place-items:center;color:white;width:62px;height:62px;position:relative;margin:0 auto 10px;border-radius:50%;box-shadow:inset 0 0 0 5px #ffffff45,inset 0 -9px 12px #32275f24,0 4px 0 #4020020b}
+.pf-medal span {display:grid;place-items:center;position:absolute;bottom:-1px;right:-2px;border:2px solid var(--canvas);background:#277761;color:#fff;width:22px;height:22px;border-radius:50%}
+.pf-medal.locked {background:#dce4e1!important;color:#748380}
+.pf-medal.locked span {background:#667a77}
+.pf-challenge strong {color:#a45721;font-size:.84rem;gap:4px;flex:none}
+.pf-challenge .pf-row {font-size:.85rem;margin-top:10px;color:var(--sub)}
+.pf-challenge .pf-meter {margin:0;flex:1}
+.pf-challenge .pf-row b {white-space:nowrap}
+.pf-challenge .pf-between {align-items:baseline}
+.pf-challenge .pf-meter>div {background:linear-gradient(100deg,#f3c458,#f78c46)}
+.pf-stats {display:grid;grid-template-columns:repeat(3,1fr);padding-inline:6px}
+.pf-stats b {font-size:1.45rem;color:#1d7169}
+.pf-stats>div+div {border-left:1px solid #e2ebe8}
+.pf-bars {display:flex;gap:5px;margin:14px 0;height:110px}
+.pf-bars>div {flex:1;display:flex;align-items:center;justify-content:end;flex-direction:column}
+.pf-bars span {width:100%;max-width:28px;border-radius:6px;background:#278c89}
+@media(max-width:640px){
+  .pf {gap:12px}
+  .pf-card {padding:16px}
+  .pf-avatar {width:56px}
+  .pf-menu button {padding:12px 14px;gap:11px}
+  .pf-tile {width:38px;height:38px}
+  .pf-badges {grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 8px}
+  .pf-badges b {font-size:.86rem;display:block}
+  .pf-medal {width:54px;height:54px}
+  .pf .pf-stats small,.pf-bars small,.pf-badges small {font-size:.73rem}
+  .pf-row {gap:12px}
+  .pf .pf-identity h2 {font-size:1.2rem}
+  .pf-pills span {font-size:.76rem;padding:3px 8px}
+}
+@media(max-width:350px){.pf-badges{grid-template-columns:1fr 1fr}.pf-stats small {font-size:.68rem}}

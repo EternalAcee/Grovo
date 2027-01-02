@@ -17,12 +17,13 @@ export function Review({pending,simulated,family,book,asset,quote,practice,back,
   const valid=/^\d{1,8}(\.\d{1,2})?$/.test(value)&&cents>0;
   const order={symbol:asset.symbol,cents,note};
   const reasons=rules(order,family,book);
-  const outside=valid&&!practice&&!ticket&&!!reasons.length;
+  const covered=ticket?.status==='covered';
+  const outside=valid&&!practice&&(!ticket||covered)&&!!reasons.length;
   const {cash}=limits(family,book);
   const problem=!valid?'Enter a positive amount with up to two decimal places.':!practice&&!family.active?'Money Mode is off.':
     !practice&&cents>cash?'That’s more than your demo money balance. Choose a smaller amount.':
     !quote?'Waiting for a price.':'';
-  const locked=ticket&&ticket.status!=='allowed';
+  const locked=ticket&&!covered&&ticket.status!=='allowed';
   return <section className="mx-center">
     <div className="mx-review-title"><button className="mx-back" aria-label="Back" onClick={back}><ChevronLeft/></button><h1>{practice?'Practice':'Money'} investment</h1></div>
     <div className="gl-card mx-box mx-row"><Logo asset={asset}/><div><h2>{asset.name}</h2><small>{quote?money(quote.price):'—'} · {asset.symbol}</small></div><span className="mx-vendor">{simulated?'Demo data':'Finnhub'}</span></div>
@@ -30,20 +31,25 @@ export function Review({pending,simulated,family,book,asset,quote,practice,back,
       <div className="mx-amount"><span>$</span><input id="amount" readOnly={!!ticket} inputMode="decimal" value={value} maxLength={9} placeholder="0" style={{width:Math.max(value.length,1)+.35+'ch'}} onFocus={e=>e.target.select()} onChange={e=>{set(e.target.value);show(false)}}/></div>
       {!ticket&&<div className="mx-chips">{[2,5,10,20].map(n=><button key={n} aria-pressed={Number(value)===n} onClick={()=>{set(String(n));show(false)}}>${n}</button>)}</div>}
     </div>
-    {!practice&&<Funds symbol={asset.symbol} family={family} book={book}/>}
+    {!practice&&<Funds family={family} book={book}/>}
     {valid&&quote&&<p className="mx-estimate">You’d own about <b>{(cents/100/quote.price).toFixed(5)} shares</b> of {asset.name}. Prices go up and down, so this could be worth more or less later.</p>}
     {!practice&&!ticket&&<label className="mx-note">Why this {asset.industry==='Funds'?'fund':'company'}? <span>(optional)</span><input placeholder="I use their products every day" value={note} onChange={e=>edit(e.target.value)} maxLength={150}/></label>}
-    {ticket&&<div className={'mx-notice '+ticket.status} role="status"><strong>{ticket.status==='allowed'?'Approved for this investment only':ticket.status==='denied'?'Your parent said no this time.':ticket.status==='used'?'One-time permission used':'Waiting for your parent'}</strong>
-      <p>{ticket.status==='allowed'?'You can now confirm this amount. Your Key will stay the same.':ticket.status==='pending'?'Your demo money is still in your balance.':'Your Key hasn’t changed.'}</p></div>}
-    {outside&&<div className="mx-notice"><strong>Ask your parent first</strong>{reasons.map(r=><p key={r}>{r}</p>)}</div>}
-    {problem&&!locked&&<p className="mx-loss" role="alert">{problem}</p>}
+    {locked?<div className={'mx-notice '+ticket.status} role="status">
+      <strong>{ticket.status==='denied'?'REFUSE · Your parent denied this request.':ticket.status==='used'?'Investment confirmed':'Waiting for your parent'}</strong>
+      <p>{ticket.status==='used'?'This investment is in your portfolio.':'No money has been spent.'}</p>
+    </div>:!practice&&valid&&quote?<div className={'mx-notice '+(outside||problem?'denied':'allowed')} role="status">
+      <strong>{outside||problem?'REFUSE':'ALLOW'}</strong>
+      {problem?<p>{problem}</p>:outside?reasons.map(r=><p key={r}>{r}</p>):<p>{ticket?.status==='allowed'
+        ?'Your parent approved this amount once. Your Key stays the same.'
+        :asset.name+' is in your Key. This amount fits both your per-action and monthly limits.'}</p>}
+    </div>:problem?<p className="mx-loss" role="alert">{problem}</p>:null}
     {locked?<><button className="mx-primary" onClick={ticket.status==='denied'?back:portfolio}>{ticket.status==='denied'?'Back to company':'View portfolio'}</button>
       {ticket.status==='pending'&&parent&&<button className="mx-link" onClick={parent}>Preview James’s requests <ArrowRight size={16}/></button>}</>
       :practiced?<div className="mx-notice allowed" role="status"><strong>Practice complete</strong><p>Your Money balance and Key stayed the same.</p><button onClick={back} className="mx-link">Back</button></div>
       :<div className="mx-actions">
         {outside&&<button className="mx-outline" onClick={back}>Ignore</button>}
-        <motion.button whileTap={{scale:.98}} className="mx-primary" disabled={!!problem||pending} onClick={()=>practice?show(true):submit(order,ticket?.id)}>
-          {outside?'Send request to parent':practice?'Practice this':'Invest '+(valid?'$'+Number(value):'')} <ArrowRight size={17}/>
+        <motion.button whileTap={{scale:.98}} className="mx-primary" disabled={!!problem||pending} onClick={()=>practice?show(true):submit(order,covered?undefined:ticket?.id)}>
+          {outside?'Ask parent for this one time':practice?'Practice this':'Invest '+(valid?'$'+Number(value):'')} <ArrowRight size={17}/>
         </motion.button>
       </div>}
   </section>
@@ -69,9 +75,9 @@ export function ParentReview({book,decide,back,family}:{book:Ledger;decide:(id:s
 
 export function Requests({book,view}:{book:Ledger;view:(id:string)=>void}){
   return <>{[...book.requests].reverse().map(r=>{
-    const Icon={pending:Clock3,allowed:CheckCircle2,denied:XCircle,used:ShieldCheck}[r.status];
+    const Icon={covered:CheckCircle2,pending:Clock3,allowed:CheckCircle2,denied:XCircle,used:ShieldCheck}[r.status];
     return <button key={r.id} className={'gl-card mx-ticket '+r.status} onClick={()=>view(r.id)}>
-      <Icon size={22}/><span><strong>{money(r.cents/100)} in {bySymbol[r.symbol].name}</strong><small>{r.status==='used'?'One-time permission used · Your Key stayed the same':r.status==='allowed'?'Approved once · Confirm investment':r.status==='pending'?'Waiting for your parent':'Denied · No money spent'}</small></span><ArrowRight size={17}/>
+      <Icon size={22}/><span><strong>{money(r.cents/100)} in {bySymbol[r.symbol].name}</strong><small>{r.status==='covered'?'Key updated · Review investment':r.status==='used'?'Investment confirmed':r.status==='allowed'?'Approved once · Confirm investment':r.status==='pending'?'Waiting for your parent':'Denied · No money spent'}</small></span><ArrowRight size={17}/>
     </button>
   })}</>
 }

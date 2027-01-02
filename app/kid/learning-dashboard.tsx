@@ -4,6 +4,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDownRight, ArrowLeft, ArrowRight, Award, BookOpen, Building2, CalendarDays, Check, ChevronRight, CircleCheck, ClipboardList, Coins, Compass, Flag, Flame, Gift, GraduationCap, House, Landmark, Layers, ListChecks, Newspaper, PiggyBank, Receipt, Scale, Search, ShieldCheck, ShoppingBasket, Sparkles, Target, Timer, TrendingUp, Umbrella, UserRound, Wallet, X } from 'lucide-react';
 import { Brand } from '@/components/brand';
+import {demoProfile,milestones,recentActivity,withResearch} from './progress';
+import type {Ledger as MarketLedger} from './preview/market/portfolio';
 import { lessons, tracks, type Lesson, type Track } from './lessons';
 
 import { activitySummary, demoKey, demoSnapshot, saveDemo } from '../parent/dashboard/activity';
@@ -46,7 +48,7 @@ function demoSpace(lesson?: Lesson) {
     }
   }
   const settings = snapshot.space!;
-  return kidSpace('demo', { name: settings.name, age: 13, goal: 'My first $1,000', interests: [] }, settings, settings.cents, snapshot.activity);
+  return kidSpace('demo', demoProfile(snapshot), settings, settings.cents, snapshot.activity);
 }
 
 function demoLedger(mode: Mode): Ledger {
@@ -99,7 +101,7 @@ function Progress({ label, value, total }: { label: string; value: number; total
   </div>;
 }
 
-type PreviewFunds = Ledger & { cash: number };
+type PreviewFunds = Ledger & { book: MarketLedger; cash: number };
 
 function MoneyCard({ space, mode, setMode, previewFunds }: { previewFunds?: PreviewFunds; space?: KidSpace; mode: Mode; setMode: (mode: Mode) => void }) {
   const demo = space?.scope === 'demo';
@@ -120,6 +122,7 @@ function MoneyCard({ space, mode, setMode, previewFunds }: { previewFunds?: Prev
   const balance = mode === 'Practice' && practice
     ? practice.valueCents
     : available + (data.marketValue ?? invested);
+  const feed=previewFunds&&mode==='Money'?recentActivity(space?.activity??[],previewFunds.book):null;
   const activity = [...data.entries].reverse();
   const recent = demo ? [] : (space?.activity ?? []).filter(event => event.kind !== 'portfolio')
     .sort((a,b) => Date.parse(b.at) - Date.parse(a.at)).slice(0,4);
@@ -141,7 +144,12 @@ function MoneyCard({ space, mode, setMode, previewFunds }: { previewFunds?: Prev
     </motion.article>
     <section className="gl-activity">
       <h2>Recent activity</h2>
-      {activity.length || recent.length ? <ul className="gl-card gl-activity-list">{activity.map((item, index) =>
+      {feed?.length?<ul className="gl-card gl-activity-list">{feed.map((item,i)=>
+        <li key={item.at+':'+i} className="gl-activity-row">
+          <span className="gl-tile">{item.amount?<Wallet size={17}/>:item.detail==='Lesson completed'?<BookOpen size={18}/>:<Search size={18}/>}</span>
+          <div><strong>{item.title}</strong><p>{item.detail}</p></div>
+          <b className="gl-activity-amount">{item.amount}</b>
+        </li>)}</ul>:activity.length || recent.length ? <ul className="gl-card gl-activity-list">{activity.map((item, index) =>
         <li className="gl-activity-row" key={item.date + ':' + index}>
           <span className={'gl-tile' + (item.cash > 0 ? ' gl-tile-warm' : '')}>
             {item.cash > 0 ? <Wallet size={17} aria-hidden="true" /> : <ArrowDownRight size={18} aria-hidden="true" />}
@@ -159,24 +167,22 @@ function MoneyCard({ space, mode, setMode, previewFunds }: { previewFunds?: Prev
   </div>;
 }
 
-function Wins({ earned }: { earned: { icon: typeof Award; title: string; style: string }[] }) {
-  const [showDestination, setShowDestination] = useState(false);
+function Wins({earned,open}:{earned:ReturnType<typeof milestones>['badges'];open?:()=>void}) {
   return <section className="gl-card gl-wins-card">
-    <button type="button" className="gl-wins-link" aria-expanded={showDestination} aria-controls="gl-wins-location"
-      onClick={() => setShowDestination(value => !value)}>
+    <button type="button" className="gl-wins-link" onClick={open}>
       <span>Your Wins</span><ChevronRight size={20} aria-hidden="true" />
     </button>
     {earned.length > 0 && <ul className="gl-wins">
-      {earned.map(({ icon: Icon, title, style }) => <li key={title} className={'gl-badge gl-badge-' + style} title={title}>
+      {earned.slice(0,4).map(({ icon: Icon, title, style }) => <li key={title} className={'gl-badge gl-badge-' + style} title={title}>
         <Icon size={26} strokeWidth={2.4} aria-hidden="true" /><span className="sr-only">{title}</span>
       </li>)}
     </ul>}
     <p>{earned.length ? earned.length + (earned.length === 1 ? ' badge earned' : ' badges earned') + ' for learning.' : 'Finish a lesson to earn your first badge.'}</p>
-    <p id="gl-wins-location" className="gl-wins-location" hidden={!showDestination}>Wins and badges will be in Profile.</p>
   </section>;
 }
 
-function Home({ space, name, results, mode, setMode, start, previewFunds }: {
+function Home({ space, name, results, mode, setMode, start, previewFunds,openWins }: {
+  openWins?:()=>void;
   previewFunds?: PreviewFunds;
   space?: KidSpace; name: string; results: Attempt[]; mode: Mode; setMode: (next: Mode) => void; start: (lesson: Lesson) => void;
 }) {
@@ -187,11 +193,8 @@ function Home({ space, name, results, mode, setMode, start, previewFunds }: {
   const current = lessons.find(lesson => !earlier.has(lesson.id)) ?? lessons[0];
   const today = results.some(result => result.id === current.id && result.at.slice(0,10) === day);
   const streak = activitySummary(space?.activity ?? results.map(result => ({kind:'lesson',topic:result.id,at:result.at}))).streak;
-  const wins = [
-    { icon: Award, title: 'First lesson', style: 'first', earned: completed.size >= 1 },
-    { icon: Flame, title: '3-day streak', style: 'streak', earned: streak >= 3 },
-    { icon: GraduationCap, title: '5 lessons', style: 'lessons', earned: completed.size >= 5 },
-  ].filter(win => win.earned);
+  const book=previewFunds?.book??{lots:[],requests:[]};
+  const wins=milestones(withResearch(space?.activity??[],book),book).badges.filter(b=>b.earned);
 
   return <div className="gl-home">
     <div className="gl-greeting">
@@ -215,7 +218,7 @@ function Home({ space, name, results, mode, setMode, start, previewFunds }: {
             </div>
           </div>
         </article>
-        <Wins earned={wins} />
+        <Wins open={openWins} earned={wins} />
         <section className="gl-continue">
           <h2>Continue Learning</h2>
           {suggested ? <motion.button className="gl-card gl-next-row" type="button" onClick={() => start(suggested)} whileTap={{ scale: 0.986 }}>
@@ -437,7 +440,7 @@ export function LearningDashboard({ initial, demo = false, previewName = '', pre
     <header className="gl-header"><div className="gl-frame"><Brand /></div></header>
     {!run && <nav className="gl-nav" aria-label="Kid dashboard"><div className="gl-nav-inner">
       {tabs.map(({ label, icon: Icon }) => {
-        const enabled = label === 'Home' || label === 'Learn' || (!!previewGo && label !== 'Profile');
+        const enabled = label === 'Home' || label === 'Learn' || !!previewGo;
         return <motion.button type="button" key={label} disabled={!enabled} aria-current={label === view ? 'page' : undefined}
           onClick={() => { if (label === 'Home' || label === 'Learn') navigate(label); else if (enabled) previewGo?.(label.toLowerCase()); }} whileTap={enabled ? { scale: 0.96 } : undefined}>
           <Icon size={21} aria-hidden="true" /><span>{label}</span>
@@ -448,7 +451,7 @@ export function LearningDashboard({ initial, demo = false, previewName = '', pre
       {run && lesson ? <LessonScreen key={run.lessonId} lesson={lesson} run={run} setRun={changeStep}
         saving={saving} error={error} finish={finish} retry={() => start(lesson)} exit={() => navigate('Learn')} next={nextLesson} /> :
         <motion.div key={view} initial={{ opacity: 0.96, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-          {view === 'Home' ? <Home previewFunds={previewFunds} space={space} name={name} results={results} mode={mode} setMode={setMode} start={start} />
+          {view === 'Home' ? <Home openWins={()=>previewGo?.('profile/wins')} previewFunds={previewFunds} space={space} name={name} results={results} mode={mode} setMode={setMode} start={start} />
             : <Learn weeklyGoal={space?.key.lessons} track={track} setTrack={setTrack} results={results} start={start} />}
         </motion.div>}
     </main>

@@ -1,4 +1,4 @@
-import {decide, familyLedger, type FamilySettings} from '@/app/kid/preview/market/family';
+import {decide, reviewKey, familyLedger, type FamilySettings} from '@/app/kid/preview/market/family';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { fromSameOrigin, normalizeEmail, privateCookie, signCookie } from '@/lib/practice-access';
@@ -42,6 +42,7 @@ export async function POST(req:NextRequest) {
     const result = (row:any) => {
       const {market,...settings} = (row?.settings ?? {}) as FamilySettings;
       return NextResponse.json({scope,revision:row?.revision??0,activity:row?.activity??[],
+        market:row?familyLedger(row.settings):undefined,
         requests:market?.requests.filter(r=>r.status==='pending') ?? [],
         space:row?{...settings,cents:row.balance_cents}:null});
     };
@@ -79,6 +80,7 @@ export async function POST(req:NextRequest) {
     } else return fail(400,'Check your changes.');
     const issue = validate({...settings,cents});
     if (issue) return fail(400,issue);
+    if (body.op==='limits' && old.market) settings.market=reviewKey(familyLedger(old),{...settings,cents});
     const row = {settings,balance_cents:cents,revision:body.revision+1};
     const write = old ? table().update(row).eq('owner_key',owner).eq('revision',body.revision)
       : table().insert({...row,owner_key:owner});

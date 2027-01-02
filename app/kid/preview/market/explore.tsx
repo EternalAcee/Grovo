@@ -44,9 +44,9 @@ export function Explore({data,open,query,search,category,pick}:{data:Feed;open:(
   </>;
 }
 
-export function Funds({family,book,symbol}:{family:Space;book:Ledger;symbol:string}){
+export function Funds({family,book,symbol}:{family:Space;book:Ledger;symbol?:string}){
   const {remaining,cash}=limits(family,book);
-  const allowed=family.assets.includes(symbol);
+  const allowed=!symbol||family.assets.includes(symbol);
   return <div className="gl-card mx-box mx-funds">
     <div className="mx-between"><strong>Demo balance</strong><b>{money(cash/100)}</b></div>
     {family.active?<div className="mx-fund-limits">

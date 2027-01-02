@@ -24,7 +24,7 @@ export type Space = typeof empty;
 export type Activity = {at:string} & (
   {kind:'lesson';topic:string;lessonId?:string} | {kind:'research';company:string} | {kind:'portfolio';valueCents:number}
 );
-export type Snapshot = {space:Space|null; revision:number; activity:Activity[]};
+export type Snapshot = {demoGoal?:string;space:Space|null; revision:number; activity:Activity[]};
 
 function selection(list:string[], values:string[]) {
   return Array.isArray(list) && list.length === new Set(list).size && list.every(v=>values.includes(v));

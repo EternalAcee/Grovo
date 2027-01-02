@@ -158,3 +158,14 @@
 .gp-bars {gap:2%}
 .gp [role=switch] {min-height:52px}
 }
+
+.gp-performance strong {font-size:1.65rem}
+.gp-performance svg {width:100%; margin:12px 0 4px}
+.gp-recent>.gp-between {padding:10px 0;border-bottom:1px solid #e6eeeb;font-size:.93rem}
+.gp-recent>.gp-between:last-child {border:0;padding-bottom:0}
+.gp-recent small {display:block;margin-top:2px}
+.gp .gp-decisions {display:flex;flex-wrap:wrap;gap:8px}
+.gp .gp-decisions button {flex:1 1 112px;width:auto}
+.gp .gp-decisions button:first-child {background:#e2f1ed;color:#215b55}
+.gp .gp-decisions button:nth-child(2) {background:#fde8e3;color:#8f3524}
+.gp .gp-decisions button:last-child {background:#247253;color:white}

@@ -2,16 +2,17 @@ import { type History, type Point, type Prices, type Period, startOf, money } fr
 import type { Space } from '@/app/parent/dashboard/space';
 
 export type Order={symbol:string; cents:number; note:string};
-export type Ticket=Order & {id:string;status:'pending'|'allowed'|'denied'|'used';reasons:string[]};
-export type Lot={symbol:string; cents:number; at:number; shares?:number; exception?:boolean; seed?:boolean};
+export type Ticket=Order & {id:string;at?:number;decidedAt?:number;updatedKey?:boolean;status:'covered'|'pending'|'allowed'|'denied'|'used';reasons:string[]};
+export type Lot={symbol:string; cents:number; at:number; shares?:number; exception?:boolean; note?:string;seed?:boolean};
 export type Ledger={lots:Lot[]; requests:Ticket[]; settled?:boolean};
+export const demoLedgerKey='grovo:demo-market:v1';
 export const previewKey='grovo:market-review:v1';
 export function initialLedger(empty:boolean,now=new Date()):Ledger {
   if(empty)return {lots:[],requests:[]};
   const lastMonth=new Date(now.getFullYear(),now.getMonth(),0,12).getTime();
   return {requests:[],lots:[
     {symbol:'SPY',cents:2400,at:lastMonth-100*86400000,seed:true},
-    {symbol:'AAPL',cents:1600,at:lastMonth-10*86400000,seed:true},
+    {symbol:'AAPL',note:'I use their devices.',cents:1600,at:lastMonth-10*86400000,seed:true},
     {symbol:'TSLA',cents:1800,at:Math.max(new Date(now.getFullYear(),now.getMonth(),1).getTime(),now.getTime()-4*86400000),seed:true,exception:true}
   ]};
 }
@@ -38,8 +39,8 @@ export function invest(order:Order,family:Space,book:Ledger,price:number,permiss
   const ticket=permission?book.requests.find(r=>r.id===permission&&r.status==='allowed'&&r.symbol===order.symbol&&r.cents===order.cents):null;
   if (!family.active || !Number.isSafeInteger(order.cents) || order.cents<=0 || order.cents>limits(family,book).cash ||
     !Number.isFinite(price) || price<=0 || (permission&&!ticket) || (!ticket&&rules(order,family,book).length))return null;
-  const lot={symbol:order.symbol,cents:order.cents,at:Date.now(),shares:order.cents/100/price,exception:!!ticket};
-  return {...book,lots:[...book.lots,lot],requests:book.requests.map(r=>r===ticket?{...r,status:'used'}:r)};
+  const lot={note:(ticket?.note??order.note).trim(),symbol:order.symbol,cents:order.cents,at:Date.now(),shares:order.cents/100/price,exception:!!ticket};
+  return {...book,lots:[...book.lots,lot],requests:book.requests.map(r=>(r===ticket || (!permission && r.status==='covered' && r.symbol===order.symbol && r.cents===order.cents))?{...r,status:'used'}:r)};
 }
 export const symbolsOf=(lots:Lot[])=>[...new Set(lots.map(l=>l.symbol))];
 export function cost(lots:Lot[]){return lots.reduce((s,l)=>s+l.cents,0)/100;}

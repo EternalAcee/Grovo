@@ -215,3 +215,9 @@
 .mx-portfolio .mx-ticket {font-size:.86rem;padding:10px 13px}
 .mx-portfolio .mx-ring>div {font-size:.76rem}
 .mx-portfolio .mx-ring b {font-size:1.32rem}
+
+.mx-notice.allowed {border-left:4px solid var(--success)}
+.mx-notice.denied {border-left:4px solid var(--refuse)}
+.mx-actions .mx-outline {width:auto}
+.mx-actions .mx-primary {flex:1}
+@media(max-width:475px){.mx-actions {flex-direction:column-reverse}.mx-actions .mx-outline {width:100%}}

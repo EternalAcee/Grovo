@@ -35,7 +35,7 @@ function Allocation({totals}:{totals:Totals}){
     </>}
   </section>;
 }
-function Holdings({totals,range}:{totals:Totals;range:Period}){
+function Holdings({totals,range,start}:{start:(symbol:string)=>void;totals:Totals;range:Period}){
   const [opened,set]=useState('');
   return <section className="gl-card mx-box">
     <h2>My holdings</h2>
@@ -52,6 +52,7 @@ function Holdings({totals,range}:{totals:Totals;range:Period}){
             <div className="mx-between"><strong>Since you invested</strong>
               {r.value!==null&&<b className={r.value<r.basis?'mx-loss':'mx-gain'}>{signed(r.value-r.basis)}</b>}</div>
             <p>You put in {money(r.basis)}{r.value!==null?' · Now worth '+money(r.value):''}</p>
+            <button className="mx-link" onClick={()=>start(r.symbol)}>Invest in {a.name}</button>
             {r.own.map((l,i)=><div className="mx-trade" key={i}>
               <small>{new Date(l.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</small>
               <strong>{money(l.cents/100)}</strong>
@@ -63,7 +64,7 @@ function Holdings({totals,range}:{totals:Totals;range:Period}){
     </>}
   </section>
 }
-export function HoldingsPage({family,book,data,view}:{family:Space;book:Ledger;data:Feed;view:(s:string)=>void}){
+export function HoldingsPage({family,book,data,view,start}:{start:(symbol:string)=>void;family:Space;book:Ledger;data:Feed;view:(s:string)=>void}){
   const [range,pick]=useState<Period>('1M');
   const [expanded,setExpanded]=useState(false);
   const lots=withShares(book.lots,data.daily);
@@ -89,8 +90,9 @@ export function HoldingsPage({family,book,data,view}:{family:Space;book:Ledger;d
       <div className="mx-profit" aria-live="polite"><span>{periodName[range]} · Profit / loss</span>
         <b>{delta!==null&&change!==null?signed(delta)+' ('+pct(change)+')':'—'}</b></div>
     </section>
+    <button className="mx-primary" onClick={()=>start('')}>Start an investment</button>
     <Allocation totals={totals}/>
-    <Holdings totals={totals} range={range}/>
+    <Holdings start={start} totals={totals} range={range}/>
     <section className="gl-card mx-box mx-limits">
       <div className="mx-between"><h2>My limits</h2><span className="mx-tag"><ShieldCheck size={16}/>{family.active?'Active':'Off'}</span></div>
       <div><CircleDollarSign/>Per action<b>{family.action?'Up to '+money(family.action):'—'}</b></div>

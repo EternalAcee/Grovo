@@ -73,7 +73,10 @@ export function demoSnapshot():Snapshot {
     const lesson = curriculum.find(item=>item.id===id)!;
     activity.push({kind:'lesson',lessonId:id,topic:lesson.title,at:dayAt(Math.floor(i/2)-6).toISOString()});
   });
-  companies.slice(0,8).forEach(([,company])=>activity.push({kind:'research',company,at:dayAt(0).toISOString()}));
+  companies.slice(0,8).forEach(([,company],index)=>{
+    const at=dayAt(index===7?0:index-10);
+    activity.push({kind:'research',company,at:new Date(Math.min(at.getTime(),Date.now()-60000)).toISOString()});
+  });
   return {revision:0,activity,space:{
     parent:'James',name:'Eren',email:'eren@example.test',active:true,action:20,month:100,
     assets:companies.slice(0,5).map(c=>c[1]),lessons:5,allowance:20,alerts:[...notices],cents:4200,

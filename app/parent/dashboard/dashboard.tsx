@@ -3,7 +3,11 @@
 import { useEffect, useState, type ReactNode, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Bell, Check, ChevronRight, CircleDollarSign, Flame, GraduationCap, LayoutGrid, MapPin, Minus, Plus, Search, Settings, ShieldCheck, Wallet } from 'lucide-react';
-import type {Ticket} from '@/app/kid/preview/market/portfolio';
+import {decide,reviewKey} from '@/app/kid/preview/market/family';
+import {demoMarket} from '@/app/kid/preview/market/demo';
+import {bySymbol,signed,pct} from '@/app/kid/preview/market/assets';
+import {recentActivity,withResearch} from '@/app/kid/progress';
+import {portfolio,withShares,limits,readLedger,demoLedgerKey,type Ledger} from '@/app/kid/preview/market/portfolio';
 import { Brand } from '@/components/brand';
 import { actions, months, goals, allowances, companies, notices, empty, validate, type Snapshot, type Space, type Activity } from './space';
 import { activitySummary, demoKey, demoSnapshot, saveDemo } from './activity';
@@ -130,8 +134,32 @@ function Balance({space:s,add}:{space:Space;add?:()=>void}) {
   </Panel>;
 }
 
-function Progress({space:s,activity,go}:{space:Space;activity:Activity[];go:(t:Tab,id?:string)=>void}) {
-  const {lessons,streak,searched,days,week,topics}=activitySummary(activity);
+function MoneyPerformance({book}:{book:Ledger}){
+  const {prices,daily}=demoMarket();
+  const {chart,value,delta,change,rows}=portfolio(withShares(book.lots,daily),prices,daily,'1M');
+  const values=chart.map(p=>p.price);
+  const low=Math.min(...values), span=Math.max(...values)-low;
+  const points=chart.map(p=>[5+390*(p.t-chart[0].t)/Math.max(1,chart.at(-1)!.t-chart[0].t),span?91-(p.price-low)*82/span:50]);
+  const date=(index:number)=>new Date(chart.at(index)!.t).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+  return <Panel extra="gp-performance">
+    <div className="gp-between"><h2>Portfolio performance</h2><small>Past month</small></div>
+    <p>Money Mode · Demo money</p>
+    <div className="gp-between"><strong>{value===null?'—':currency(value)}</strong>
+      {delta!==null&&change!==null&&<b style={{color:delta<0?'#a23d2c':'#17694c'}}>{signed(delta)} ({pct(change)})</b>}</div>
+    {points.length===1?<p>First investment · {date(0)}</p>:points.length>1&&<>
+      <svg viewBox="0 0 400 100" role="img" aria-label="Invested value over the past month">
+        <polyline fill="none" stroke="#278c89" strokeWidth="3" strokeLinejoin="round" points={points.map(p=>p.join(',')).join(' ')}/>
+        <circle cx={points.at(-1)![0]} cy={points.at(-1)![1]} r="4" fill="#278c89"/>
+      </svg>
+      <div className="gp-between"><small>{date(0)}</small>{date(-1)!==date(0)&&<small>{date(-1)}</small>}</div>
+    </>}
+    <dl>{rows.map(r=><div key={r.symbol} className="gp-between"><dt>{bySymbol[r.symbol].name}</dt><dd>{r.value===null?'—':currency(r.value)}</dd></div>)}</dl>
+  </Panel>
+}
+
+function Progress({space:s,activity,book,go}:{space:Space;book:Ledger;activity:Activity[];go:(t:Tab,id?:string)=>void}) {
+  const {lessons,streak,searched,days,week,topics}=activitySummary(withResearch(activity,book));
+  const recent=recentActivity(activity,book);
   const stats = [[GraduationCap,'Lessons completed',lessons],[Flame,'Day streak',streak],[Search,'Companies searched',searched]] as const;
   const reviews = [
     ['Funding & investment limits','Add money and set limits',CircleDollarSign,'Limits'],
@@ -144,7 +172,7 @@ function Progress({space:s,activity,go}:{space:Space;activity:Activity[];go:(t:T
       <span><Icon size={24}/></span><div><b>{count}</b><p>{label}</p></div>
     </div>)}</Panel>
     <div className="gp-grid">
-      <Portfolio days={days}/>
+      {book.lots.length?<MoneyPerformance book={book}/>:<Portfolio days={days}/>}
       <div className="gp-stack">
         <Balance space={s} add={()=>go('Add money')}/>
         <Panel><h2>Current limits</h2>
@@ -154,6 +182,12 @@ function Progress({space:s,activity,go}:{space:Space;activity:Activity[];go:(t:T
         </Panel>
       </div>
     </div>
+    <Panel extra="gp-recent"><h2>Recent activity</h2>
+      {!recent.length?<p>No activity yet</p>:recent.map((event,i)=><div key={event.at+':'+i} className="gp-between">
+        <div><b>{event.title}</b><small>{event.detail} · {new Date(event.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})}</small></div>
+        <b>{event.amount}</b>
+      </div>)}
+    </Panel>
     <Panel><h2>Topics learned this week</h2>{topics.length?<ul className="gp-topics">{topics.map(t=>
       <li key={t}>{t}</li>)}</ul>:<p>No activity yet</p>}</Panel>
     <div className="gp-grid gp-bottom">
@@ -166,7 +200,10 @@ function Progress({space:s,activity,go}:{space:Space;activity:Activity[];go:(t:T
   </>;
 }
 
-type Saved = Snapshot & {scope?:string;requests?:Ticket[]};
+type Saved = Snapshot & {scope?:string;market?:Ledger};
+function demoDashboard():Saved {
+  return {...demoSnapshot(),market:readLedger(false,demoLedgerKey)};
+}
 async function request(body:Record<string,unknown>):Promise<Saved> {
   const response=await fetch('/parent/space',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(response.status===401)window.location.replace('/parent');
@@ -185,13 +222,15 @@ export function ParentDashboard({demo}:{demo:boolean}) {
   const [status,setStatus]=useState('');
   const [busy,setBusy]=useState(false);
   const space=saved?.space;
+  const book=saved?.market??{requests:[],lots:[]};
+  const cash=space?limits(space,book).cash:0;
   const setup=!space;
 
   useEffect(()=>{
     let ignore=false;
     async function open(){
       try {
-        const data=demo?demoSnapshot():await request({op:'load'});
+        const data=demo?demoDashboard():await request({op:'load'});
         if(!ignore){setSaved(data);setDraft(data.space??empty);}
       } catch {if(!ignore)setError('Could not open your space. Reload to try again.');}
     }
@@ -202,7 +241,7 @@ export function ParentDashboard({demo}:{demo:boolean}) {
   useEffect(()=>{
     if(setup||tab!=='Overview')return;
     if(demo) {
-      const sync = (event:StorageEvent) => { if(event.key===demoKey)setSaved(demoSnapshot()); };
+      const sync = (event:StorageEvent) => { if(event.key===demoKey||event.key===demoLedgerKey)setSaved(demoDashboard()); };
       window.addEventListener('storage',sync);
       return ()=>window.removeEventListener('storage',sync);
     }
@@ -256,19 +295,28 @@ export function ParentDashboard({demo}:{demo:boolean}) {
     setBusy(true);
     try {
       const data=demo?{...demoSnapshot(),space:next}:await request({op,space:next,delta,scope:saved.scope,revision:saved.revision});
-      if(demo) saveDemo(data);
-      setSaved(data);setDraft(data.space??empty);setAmount(0);setCustom('');setStatus(message);
+      if(demo){
+        saveDemo(data);
+        if(op==='limits')localStorage.setItem(demoLedgerKey,JSON.stringify(reviewKey(readLedger(false,demoLedgerKey),next)));
+      }
+      setSaved(demo?demoDashboard():data);setDraft(data.space??empty);setAmount(0);setCustom('');setStatus(message);
       if(setup){setTab('Overview');window.scrollTo({top:0,behavior:'instant'});}
     } catch(e){setError(e instanceof Error?e.message:'Could not save. Try again.');}
     finally{setBusy(false);}
   }
   async function respond(id:string, status:'allowed'|'denied'){
-    if(!saved || busy || demo) return;
+    if(!saved || busy || !space) return;
     clear();
     setBusy(true);
     try {
-      const next=await request({op:'decision',id,status,scope:saved.scope,revision:saved.revision});
-      setSaved(next);
+      if(demo){
+        const latest=demoDashboard();
+        const current=latest.market!;
+        const result=decide(current,id,status,{...latest.space!,cents:limits(latest.space!,current).cash});
+        if(!result)throw new Error('Check the request, balance and Money Mode.');
+        localStorage.setItem(demoLedgerKey,JSON.stringify(result));
+        setSaved(demoDashboard());
+      }else setSaved(await request({op:'decision',id,status,scope:saved.scope,revision:saved.revision}));
       setStatus(status==='allowed'?'Approved once. Your child can now confirm.':'Request denied.');
     } catch(e){ setError(e instanceof Error?e.message:'Could not save your decision.'); }
     finally { setBusy(false); }
@@ -288,7 +336,7 @@ export function ParentDashboard({demo}:{demo:boolean}) {
     const cents=selectedCents();
     if(!space||!Number.isSafeInteger(cents)||cents<=0)return setError('Choose an amount or enter a positive amount with up to two decimal places.');
     const delta=cents*direction;
-    if(space.cents+delta<0)return setError('You can’t remove more than the balance.');
+    if(cash+delta<0)return setError('You can’t remove more than the balance.');
     save('money',{...space,cents:space.cents+delta},currency(cents/100)+(direction===1?' added.':' removed.'),delta);
   }
   if(!saved)return <main className="gp gp-max"><p role="status">{error||'Opening your space…'}</p></main>;
@@ -319,19 +367,20 @@ export function ParentDashboard({demo}:{demo:boolean}) {
         </motion.div>
         {space && tab==='Overview'? <>
           {notice}
-          {saved.requests?.map(r=><Panel key={r.id}>
+          {book.requests.filter(r=>r.status==='pending').map(r=><Panel key={r.id}>
             <h2>{space.name} requested {currency(r.cents/100)} in {r.symbol}</h2>
             <p>{r.reasons.map(reason=>reason.replace('your Key','the Key').replace('Your limit','The limit').replace('You have',space.name+' has')).join(' ')}</p>
             {r.note&&<p style={{overflowWrap:'anywhere'}}>“{r.note}”</p>}
-            <div className="gp-money-actions">
+            <div className="gp-money-actions gp-decisions">
+              <button className="gp-remove" disabled={busy} onClick={()=>go('Limits')}>Update Key</button>
               <button className="gp-remove" disabled={busy} onClick={()=>respond(r.id,'denied')}>Deny</button>
-              <button className="gp-primary" disabled={busy||!space.active||space.cents<r.cents} onClick={()=>respond(r.id,'allowed')}>Allow once</button>
+              <button className="gp-primary" disabled={busy||!space.active||cash<r.cents} onClick={()=>respond(r.id,'allowed')}>Allow once</button>
             </div>
           </Panel>)}
-          <Progress space={space} activity={saved.activity} go={go}/>
+          <Progress book={book} space={{...space,cents:cash}} activity={saved.activity} go={go}/>
         </> :
         space && tab==='Add money'? <>
-          <Balance space={space}/>
+          <Balance space={{...space,cents:cash}}/>
           <Panel>
             <h2>Add or remove money</h2>
             {funding}

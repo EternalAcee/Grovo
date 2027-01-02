@@ -1,10 +1,11 @@
 import { createClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
-import { fromSameOrigin, normalizeEmail, readKidProfile, rememberKid, signCookie } from '@/lib/practice-access';
+import { fromSameOrigin, normalizeEmail, privateCookie, readKidProfile, rememberKid, signCookie } from '@/lib/practice-access';
 import type { Activity } from '@/app/parent/dashboard/space';
 import { kidSpace, readOnboarding, type KidProfile } from '../profile';
 import { lessons } from '../lessons';
 
+import {bySymbol} from '../preview/market/assets';
 import {familyLedger, trade, type FamilySettings} from '../preview/market/family';
 
 type Row = { revision:number; kid_profile: KidProfile | null; activity: Activity[]; settings: FamilySettings; balance_cents: number };
@@ -14,8 +15,13 @@ const fail = (status: number, error: string) => NextResponse.json({ error }, { s
 export async function POST(request: NextRequest) {
   if (!fromSameOrigin(request)) return fail(403, 'Refresh the page and try again.');
   const body = await request.json().catch(() => null);
-  if (!body || !['open', 'load', 'finish', 'lesson', 'request', 'trade'].includes(body.op)) return fail(400, 'Try again.');
+  if (!body || !['open', 'load', 'finish', 'lesson', 'request', 'trade', 'goal', 'research', 'logout'].includes(body.op)) return fail(400, 'Try again.');
   try {
+    if (body.op === 'logout') {
+      const response = NextResponse.json({ok:true});
+      response.cookies.set('grovo_kid_space','',privateCookie(request,'/',0));
+      return response;
+    }
     const open = body.op === 'open';
     const email = open ? normalizeEmail(body.email) : readKidProfile()?.email;
     if (!email) return open ? fail(404, missing) : fail(401, 'Enter your email again to open your space.');
@@ -41,6 +47,33 @@ export async function POST(request: NextRequest) {
     if (!data) return fail(404, missing);
 
     let row = data;
+    if (body.op === 'goal' || body.op === 'research') {
+      if (!row.kid_profile || body.scope !== scope) return fail(403,'Open your space again.');
+      if (body.op === 'goal') {
+        const profile = readOnboarding({...row.kid_profile,goal:body.goal});
+        if (!profile) return fail(400,'Choose a goal or write your own.');
+        const saved = await table().update({kid_profile:profile}).eq('settings->>email',email).select(fields).maybeSingle<Row>();
+        if (saved.error) throw saved.error;
+        if (!saved.data) return fail(404,missing);
+        row = saved.data;
+      } else {
+        const company = body.symbol;
+        if (typeof company !== 'string' || !Object.hasOwn(bySymbol,company)) return fail(400,'Choose a company.');
+        for (let i=0; !row.activity.some(e=>e.kind==='research' && e.company===company); i++) {
+          if(i>=3) return fail(409,'Please reopen the company.');
+          // Activity is append-only. Only append if a lesson or another visit hasn't filled this slot.
+          const activity = [...row.activity,{kind:'research',company,at:new Date().toISOString()}];
+          const saved = await table().update({activity}).eq('settings->>email',email)
+            .is('activity->'+row.activity.length,null).select(fields).maybeSingle<Row>();
+          if (saved.error) throw saved.error;
+          if (saved.data) {row=saved.data; break;}
+          const fresh = await table().select(fields).eq('settings->>email',email).maybeSingle<Row>();
+          if(fresh.error) throw fresh.error;
+          if(!fresh.data) return fail(404,missing);
+          row=fresh.data;
+        }
+      }
+    }
     if (body.op === 'finish') {
       if (body.scope !== scope) return fail(409, 'Your space changed. Enter your email again.');
       const profile = readOnboarding(body.profile);

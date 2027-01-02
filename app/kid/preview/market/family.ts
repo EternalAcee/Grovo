@@ -33,16 +33,26 @@ export function trade(action: MarketAction, family: Space, book: Ledger): Result
     if(!reasons.length) return {error:'This is inside your Key. Review the investment again.'};
     const existing=book.requests.find(r=>r.symbol===symbol && r.cents===cents && (r.status==='allowed'||r.status==='pending'));
     if(existing) return {book,balance:family.cents};
-    const ticket:Ticket={symbol,cents,note:note.trim(),id:crypto.randomUUID(),status:'pending',reasons};
+    const ticket:Ticket={symbol,cents,note:note.trim(),id:crypto.randomUUID(),at:Date.now(),status:'pending',reasons};
     return {book:{...book,requests:[...book.requests,ticket]},balance:family.cents};
   }
   const next=invest({symbol,cents,note},family,book,simulatedPrice(symbol,Date.now()),permission);
-  return next ? {book:next,balance:family.cents-cents} : {error:'Check your Key or request one-time permission.'};
+  return next ? {book:reviewKey(next,family),balance:family.cents-cents} : {error:'Check your Key or request one-time permission.'};
+}
+
+// A standing Key update never grants a reusable exception.
+export function reviewKey(book:Ledger, family:Space):Ledger {
+  return {...book,requests:book.requests.map(r=>{
+    if(r.status!=='pending' && r.status!=='covered')return r;
+    const reasons=rules(r,family,book);
+    if(family.active&&!reasons.length)return {...r,status:'covered',updatedKey:true,decidedAt:r.decidedAt??Date.now()};
+    return {...r,status:'pending',reasons,updatedKey:false,decidedAt:undefined};
+  })};
 }
 
 export function decide(book:Ledger,id:string,status:string,family:Space):Ledger|null {
   const pending=book.requests.find(r=>r.id===id && r.status==='pending');
   if(!pending || (status!=='allowed' && status!=='denied')) return null;
   if(status==='allowed' && (!family.active || family.cents<pending.cents)) return null;
-  return {...book,requests:book.requests.map(r=>r===pending?{...r,status}:r)};
+  return {...book,requests:book.requests.map(r=>r===pending?{...r,status,decidedAt:Date.now()}:r)};
 }

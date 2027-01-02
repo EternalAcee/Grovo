@@ -15,6 +15,7 @@ export type KidProfile = {
 };
 
 export type KidSpace = {
+  parent?: string;
   scope: string;
   profile: KidProfile | null;
   activity: Activity[];
@@ -26,7 +27,7 @@ export type KidSpace = {
 
 export function kidSpace(scope: string, profile: KidProfile | null, settings: Omit<Space,'cents'>, balanceCents: number, activity: Activity[]): KidSpace {
   const { active, action, month, assets, lessons, allowance } = settings;
-  return { scope, profile, key: { active, action, month, assets, lessons, allowance }, balanceCents, activity };
+  return { scope, parent:settings.parent, profile, key: { active, action, month, assets, lessons, allowance }, balanceCents, activity };
 }
 
 export function readOnboarding(value: unknown): KidProfile | null {
