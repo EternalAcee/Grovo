@@ -2,9 +2,16 @@ import { type History, type Point, type Prices, type Period, startOf, money } fr
 import type { Space } from '@/app/parent/dashboard/space';
 
 export type Order={symbol:string; cents:number; note:string};
-export type Ticket=Order & {id:string;at?:number;decidedAt?:number;updatedKey?:boolean;status:'covered'|'pending'|'allowed'|'denied'|'used';reasons:string[]};
+export type Ticket=Order & {id:string;at?:number;decidedAt?:number;updatedKey?:boolean;reviewClosed?:boolean;status:'covered'|'pending'|'allowed'|'denied'|'used';reasons:string[]};
 export type Lot={symbol:string; cents:number; at:number; shares?:number; exception?:boolean; note?:string;seed?:boolean};
 export type Ledger={lots:Lot[]; requests:Ticket[]; settled?:boolean};
+
+// Leaving review ends the parent's notice without spending or revoking the permission.
+export function closeReview(book:Ledger,id:string):Ledger {
+  const ticket=book.requests.find(r=>r.id===id && r.status==='allowed' && !r.reviewClosed);
+  if(!ticket)return book;
+  return {...book,requests:book.requests.map(r=>r===ticket?{...r,reviewClosed:true}:r)};
+}
 export const demoLedgerKey='grovo:demo-market:v1';
 export const previewKey='grovo:market-review:v1';
 export function initialLedger(empty:boolean,now=new Date()):Ledger {

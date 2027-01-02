@@ -17,7 +17,7 @@ import {useMarketData} from './feed';
 import {Detail,Explore} from './explore';
 import {HoldingsPage} from './holdings';
 import {ParentReview,Review} from './orders';
-import {invest,limits,withShares,portfolio,demoLedgerKey,previewKey,readLedger,rules,type Ledger,type Order,type Ticket} from './portfolio';
+import {closeReview,invest,limits,withShares,portfolio,demoLedgerKey,previewKey,readLedger,rules,type Ledger,type Order,type Ticket} from './portfolio';
 
 const tabs=[['home',House],['learn',BookOpen],['explore',Compass],['portfolio',PieChart],['profile',UserRound]] as const;
 type Page='home'|'explore'|'portfolio'|'parent';
@@ -83,6 +83,27 @@ export default function Market({empty,initial,simulated=false,child}:{empty:bool
   const ticket=book.requests.find(r=>r.id===id&&r.symbol===symbol);
   const asset=Object.hasOwn(bySymbol,symbol)?bySymbol[symbol]:undefined;
   const isReview=page==='review'&&!!asset&&(!id||id==='holding'||!!ticket);
+  const reviewId=isReview && !ticket?.reviewClosed && (ticket?.status==='allowed'||ticket?.status==='pending')?ticket.id:undefined;
+  function leaveReview(){
+    if(!reviewId||empty||busy.current)return;
+    if(child){
+      const close=()=>requestSpace({op:'closeReview',scope:child.scope,id:reviewId});
+      void close().catch(close).then(accept).catch(()=>{ /* Regular sync will retry loading the latest state. */ });
+    }else{
+      const latest=readLedger(false,ledgerKey);
+      const next=closeReview(latest,reviewId);
+      if(next!==latest)save(next);
+    }
+  }
+  useEffect(()=>{
+    if(!reviewId)return;
+    window.addEventListener('hashchange',leaveReview);
+    window.addEventListener('pagehide',leaveReview);
+    return ()=>{
+      window.removeEventListener('hashchange',leaveReview);
+      window.removeEventListener('pagehide',leaveReview);
+    };
+  },[reviewId,child,empty,ledgerKey]);
   useEffect(()=>{
     function sync(){
       if(child){ready(true);return;}
@@ -232,7 +253,7 @@ export default function Market({empty,initial,simulated=false,child}:{empty:bool
           page==='portfolio'?<HoldingsPage family={family} book={book} data={data} view={view} start={ticker=>{toggle(false);go(ticker?'review/'+ticker+'/holding':'explore')}}/>:
           page==='asset'&&asset?<Detail asset={asset} family={family} book={book} practice={practice} toggle={toggle} data={data} back={()=>go('explore')} review={()=>go('review/'+symbol)}/>:
           isReview&&asset?<Review pending={pending} simulated={simulated} family={family} book={book} asset={asset} ticket={ticket} quote={data.prices[symbol]} practice={practice&&!ticket} submit={submit}
-            back={()=>go(id==='holding'?'portfolio':'asset/'+symbol)} portfolio={()=>go('portfolio')} parent={child||simulated?undefined:()=>go('parent/'+ticket?.id)}/>:
+            back={()=>{leaveReview();go(id==='holding'?'portfolio':'asset/'+symbol)}} portfolio={()=>{leaveReview();go('portfolio')}} parent={child||simulated?undefined:()=>go('parent/'+ticket?.id)}/>:
           <Explore data={data} category={category} pick={pick} query={query} search={search} open={s=>{toggle(empty||!family.active);go('asset/'+s)}}/>}
       </motion.div>
     </main>

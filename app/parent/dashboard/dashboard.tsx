@@ -219,10 +219,14 @@ export function ParentDashboard({demo}:{demo:boolean}) {
   const [amount,setAmount]=useState(0);
   const [custom,setCustom]=useState('');
   const [error,setError]=useState('');
-  const [status,setStatus]=useState('');
+  const [status,setStatus]=useState<string|{approved:string}>('');
   const [busy,setBusy]=useState(false);
   const space=saved?.space;
   const book=saved?.market??{requests:[],lots:[]};
+  const awaitingConfirmation=typeof status!=='string' && book.requests.some(
+    r=>r.id===status.approved && r.status==='allowed' && !r.reviewClosed
+  );
+  const message=typeof status==='string'?status:awaitingConfirmation?'Approved once. Your child can now confirm.':'';
   const cash=space?limits(space,book).cash:0;
   const setup=!space;
 
@@ -254,9 +258,9 @@ export function ParentDashboard({demo}:{demo:boolean}) {
       } catch { /* Retain the last saved overview while offline. */ }
     }
     window.addEventListener('focus',refresh);
-    const timer=window.setInterval(refresh,15000);
+    const timer=window.setInterval(refresh,awaitingConfirmation?3000:15000);
     return ()=>{ignore=true;window.clearInterval(timer);window.removeEventListener('focus',refresh);};
-  },[demo,setup,tab]);
+  },[demo,setup,tab,awaitingConfirmation]);
 
   function clear(){setError('');setStatus('');}
   useEffect(() => {
@@ -317,7 +321,7 @@ export function ParentDashboard({demo}:{demo:boolean}) {
         localStorage.setItem(demoLedgerKey,JSON.stringify(result));
         setSaved(demoDashboard());
       }else setSaved(await request({op:'decision',id,status,scope:saved.scope,revision:saved.revision}));
-      setStatus(status==='allowed'?'Approved once. Your child can now confirm.':'Request denied.');
+      setStatus(status==='allowed'?{approved:id}:'Request denied.');
     } catch(e){ setError(e instanceof Error?e.message:'Could not save your decision.'); }
     finally { setBusy(false); }
   }
@@ -341,7 +345,7 @@ export function ParentDashboard({demo}:{demo:boolean}) {
   }
   if(!saved)return <main className="gp gp-max"><p role="status">{error||'Opening your space…'}</p></main>;
   const heading=setup?'Create your child’s space':tab==='Overview'?space.name+'’s progress':tab;
-  const notice=<>{error&&<p role="alert">{error}</p>}{status&&<p role="status"><Check size={17}/>{status}</p>}</>;
+  const notice=<>{error&&<p role="alert">{error}</p>}{message&&<p role="status"><Check size={17}/>{message}</p>}</>;
   const editing={draft,update};
   const funding=<>
     <Choice label="Amount" values={[10,25,50,100,-1]} current={amount}

@@ -6,6 +6,7 @@ import { kidSpace, readOnboarding, type KidProfile } from '../profile';
 import { lessons } from '../lessons';
 
 import {bySymbol} from '../preview/market/assets';
+import {closeReview} from '../preview/market/portfolio';
 import {familyLedger, trade, type FamilySettings} from '../preview/market/family';
 
 type Row = { revision:number; kid_profile: KidProfile | null; activity: Activity[]; settings: FamilySettings; balance_cents: number };
@@ -15,7 +16,7 @@ const fail = (status: number, error: string) => NextResponse.json({ error }, { s
 export async function POST(request: NextRequest) {
   if (!fromSameOrigin(request)) return fail(403, 'Refresh the page and try again.');
   const body = await request.json().catch(() => null);
-  if (!body || !['open', 'load', 'finish', 'lesson', 'request', 'trade', 'goal', 'research', 'logout'].includes(body.op)) return fail(400, 'Try again.');
+  if (!body || !['open', 'load', 'finish', 'lesson', 'request', 'trade', 'goal', 'research', 'logout', 'closeReview'].includes(body.op)) return fail(400, 'Try again.');
   try {
     if (body.op === 'logout') {
       const response = NextResponse.json({ok:true});
@@ -47,6 +48,18 @@ export async function POST(request: NextRequest) {
     if (!data) return fail(404, missing);
 
     let row = data;
+    if (body.op === 'closeReview') {
+      if(!row.kid_profile || body.scope!==scope || typeof body.id!=='string') return fail(403,'Open your space again.');
+      const book=familyLedger(row.settings);
+      const market=closeReview(book,body.id);
+      if(market!==book){
+        const saved=await table().update({settings:{...row.settings,market},revision:row.revision+1})
+          .eq('settings->>email',email).eq('revision',row.revision).select(fields).maybeSingle<Row>();
+        if(saved.error)throw saved.error;
+        if(!saved.data)return fail(409,'Your space changed. Try again.');
+        row=saved.data;
+      }
+    }
     if (body.op === 'goal' || body.op === 'research') {
       if (!row.kid_profile || body.scope !== scope) return fail(403,'Open your space again.');
       if (body.op === 'goal') {
