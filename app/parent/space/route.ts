@@ -1,12 +1,11 @@
 import {decide, reviewKey, familyLedger, type FamilySettings} from '@/app/kid/preview/market/family';
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { fromSameOrigin, normalizeEmail, privateCookie, signCookie } from '@/lib/practice-access';
+import { parentCookie, readParentSession, fromSameOrigin, normalizeEmail, privateCookie, signCookie } from '@/lib/practice-access';
 import { parentDemoCode } from '@/lib/profiles';
 import { validate, type Space } from '../dashboard/space';
 
 const deviceKey = 'grovo_parent_device';
-const activeKey = 'grovo_parent_space';
 const fail = (status:number, error:string) => NextResponse.json({error}, {status});
 
 export async function POST(req:NextRequest) {
@@ -14,6 +13,11 @@ export async function POST(req:NextRequest) {
   const body = await req.json().catch(()=>null);
   if (!body) return fail(400,'Check your details.');
   try {
+    if (body.op === 'logout') {
+      const response = NextResponse.json({ok:true});
+      response.cookies.set(parentCookie, '', privateCookie(req, '/parent', 0));
+      return response;
+    }
     const db = createClient(process.env.SUPABASE_URL!, (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)!, {
       auth:{persistSession:false,autoRefreshToken:false},
       global:{fetch:(url,options)=>fetch(url,{...options,cache:'no-store'})},
@@ -32,11 +36,11 @@ export async function POST(req:NextRequest) {
         if (moved.error && moved.error.code !== '23505') throw moved.error;
       }
       const response = NextResponse.json({ok:true});
-      response.cookies.set(activeKey,owner+'.'+signCookie('parent-session',owner),privateCookie(req,'/parent',86400));
+      response.cookies.set(parentCookie,owner+'.'+signCookie('parent-session',owner),privateCookie(req,'/parent',86400));
       return response;
     }
-    const [owner, proof] = (req.cookies.get(activeKey)?.value || '').split('.');
-    if (!owner || proof !== signCookie('parent-session',owner)) return fail(401,'Sign in again.');
+    const owner = readParentSession();
+    if (!owner) return fail(401,'Sign in again.');
     const fields = 'settings,balance_cents,revision,activity';
     const scope = signCookie('tab',owner);
     const result = (row:any) => {

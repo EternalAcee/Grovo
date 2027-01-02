@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode, type FormEvent } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowRight, Bell, Check, ChevronRight, CircleDollarSign, Flame, GraduationCap, LayoutGrid, MapPin, Minus, Plus, Search, Settings, ShieldCheck, Wallet } from 'lucide-react';
+import { ArrowRight, Bell, Check, ChevronRight, CircleDollarSign, Flame, GraduationCap, LayoutGrid, LogOut, MapPin, Minus, Plus, Search, Settings, ShieldCheck, Wallet } from 'lucide-react';
 import {decide,reviewKey} from '@/app/kid/preview/market/family';
 import {demoMarket} from '@/app/kid/preview/market/demo';
 import {bySymbol,signed,pct} from '@/app/kid/preview/market/assets';
@@ -58,7 +58,7 @@ function Limits({draft:d,update}:Editing) {
           label={<>
             <span aria-hidden className="gp-logo" style={{background,color,fontSize:logo==='S&P'?12:18}}>{logo}</span>
             <span className="gp-company">{name} <span>{ticker}</span></span>
-            {!on&&<small>Practice only</small>}
+            {!on&&<small>Ask first</small>}
           </>}/>;
       })}</div>
     </Panel>
@@ -77,38 +77,18 @@ function Allowance({draft,update,children}:Editing & {children?:ReactNode}) {
 }
 
 function Notifications({draft,update}:Editing) {
-  return <Panel><h2>Notifications</h2>
+  return <Panel><h2>Notifications</h2><p>Choose which updates appear in your Overview.</p>
     {notices.map(label=><Switch key={label} label={label} on={draft.alerts.includes(label)}
       flip={()=>update({alerts:change(draft.alerts,label)})}/>)}
   </Panel>;
 }
 
 function Portfolio({days}:{days:ReturnType<typeof activitySummary>['days']}) {
-  const values=days.flatMap(d=>d.values);
-  const first=values[0], last=values.at(-1);
-  const changePct=first && last!==undefined ? (last-first)*100/first : null;
-  const max=Math.max(...values), min=Math.min(...values);
-  const y=(n:number)=>max===min?92:12+160*(max-n)/(max-min);
   return <Panel extra="gp-portfolio">
     <div className="gp-between"><h2>Portfolio performance</h2><small>Last 30 days</small></div>
-    <p>Practice portfolio · Demo money</p>
-    {last!==undefined && <div className="gp-amount">{currency(last/100)} {changePct!==null&&
-      <span className={changePct<0?'fall':''}>{changePct>0?'+':''}{Number(changePct.toFixed(2))}%</span>}</div>}
+    <p>Money Mode · Demo money</p>
     <div className="gp-plot">
-      {last===undefined ? <div className="gp-empty">No activity yet</div> :
-        <svg viewBox="0 0 600 186" preserveAspectRatio="none" role="img" aria-label="Daily practice portfolio values">
-          {[12,65,118,172].map(n=><path key={n} d={'M0 '+n+'H600'} stroke="#dce6e1" strokeDasharray="4 5"/>)}
-          {days.map(({values:v,label},i)=>{
-            if(!v.length)return null;
-            const open=v[0], close=v[v.length-1], x=i*20+10;
-            const prev=days.slice(0,i).flatMap(d=>d.values).at(-1);
-            const color=close>=(v.length===1?prev??open:open)?'#2A9D8F':'#E76F51';
-            return <g key={i}><title>{label+' · '+currency(close/100)}</title>
-              <line x1={x} x2={x} y1={y(Math.max(...v))} y2={y(Math.min(...v))} stroke={color} strokeWidth="2"/>
-              <rect x={x-6} y={Math.min(y(open),y(close))} width={12} height={Math.max(3,Math.abs(y(open)-y(close)))} rx={2} fill={color}/>
-            </g>;
-          })}
-        </svg>}
+      <div className="gp-empty">No activity yet</div>
       <div className="gp-dates">{[0,7,14,21,29].map(i=><span key={i}>{days[i].label}</span>)}</div>
     </div>
   </Panel>;
@@ -204,12 +184,51 @@ type Saved = Snapshot & {scope?:string;market?:Ledger};
 function demoDashboard():Saved {
   return {...demoSnapshot(),market:readLedger(false,demoLedgerKey)};
 }
+function Updates({space,book,activity}:{space:Space;book:Ledger;activity:Activity[]}) {
+  const {alerts}=space;
+  const pending=book.requests.filter(r=>r.status==='pending').length;
+  const week=activitySummary(activity).week;
+  const dates=new Set(week.map(day=>day.date));
+  const lessons=new Set(activity.flatMap(e=>e.kind==='lesson' && dates.has(new Date(e.at).toDateString()) ? [e.lessonId??e.topic] : [])).size;
+  const last=activity.filter(e=>e.kind==='lesson').at(-1);
+  const lines=[
+    alerts.includes('Requests') && pending>0 && (pending===1?'1 request needs your decision.':pending+' requests need your decision.'),
+    alerts.includes('Finished lessons') && last?.kind==='lesson' && last.topic &&
+      space.name+' finished “'+last.topic+'” on '+new Date(last.at).toLocaleDateString('en-US',{month:'short',day:'numeric'})+'.',
+    alerts.includes('Weekly summary') && 'Last 7 days · '+lessons+(lessons===1?' lesson':' lessons')+' completed. Weekly goal of '+space.lessons+(lessons>=space.lessons?' reached.':'.'),
+  ].filter(Boolean);
+  if(!lines.length)return null;
+  return <details className="gp-updates">
+    <summary><Bell size={16} aria-hidden/> Updates · {lines.length}{alerts.includes('Requests') && pending>0?' · Decision needed':''}</summary>
+    <ul aria-live="polite">{lines.map((line,i)=><li key={i}>{line}</li>)}</ul>
+  </details>;
+}
+
+class ChangedSpace extends Error {}
 async function request(body:Record<string,unknown>):Promise<Saved> {
   const response=await fetch('/parent/space',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   if(response.status===401)window.location.replace('/parent');
   const data=await response.json();
+  if(response.status===409)throw new ChangedSpace(data.error);
   if(!response.ok)throw new Error(data.error);
   return data;
+}
+
+// An explicit conflict means the write did not happen. Only retry if the child
+// closed a notice and the balances, orders, permissions and settings still match.
+async function saveParentChanges(saved:Saved,changes:Record<string,unknown>) {
+  const send=(revision:number)=>request({...changes,scope:saved.scope,revision});
+  try { return await send(saved.revision); }
+  catch(error) {
+    if(!(error instanceof ChangedSpace)||!saved.space||!saved.market)throw error;
+    const latest=await request({op:'load'});
+    const comparable=(s:Saved)=>JSON.stringify([s.space,s.market?.lots,
+      s.market?.requests.map(({reviewClosed,...request})=>request)]);
+    if(!latest.market || latest.scope!==saved.scope || latest.revision<=saved.revision ||
+       !latest.market.requests.some((r,i)=>r.reviewClosed&&!saved.market?.requests[i]?.reviewClosed) ||
+       comparable(saved)!==comparable(latest))throw error;
+    return send(latest.revision);
+  }
 }
 
 export function ParentDashboard({demo}:{demo:boolean}) {
@@ -245,6 +264,7 @@ export function ParentDashboard({demo}:{demo:boolean}) {
   useEffect(()=>{
     if(setup||tab!=='Overview')return;
     if(demo) {
+      setSaved(demoDashboard());
       const sync = (event:StorageEvent) => { if(event.key===demoKey||event.key===demoLedgerKey)setSaved(demoDashboard()); };
       window.addEventListener('storage',sync);
       return ()=>window.removeEventListener('storage',sync);
@@ -257,6 +277,7 @@ export function ParentDashboard({demo}:{demo:boolean}) {
         if(!ignore)setSaved(prev=>prev?.scope===data.scope&&data.revision>=(prev?.revision??0)?data:prev);
       } catch { /* Retain the last saved overview while offline. */ }
     }
+    void refresh();
     window.addEventListener('focus',refresh);
     const timer=window.setInterval(refresh,awaitingConfirmation?3000:15000);
     return ()=>{ignore=true;window.clearInterval(timer);window.removeEventListener('focus',refresh);};
@@ -298,7 +319,7 @@ export function ParentDashboard({demo}:{demo:boolean}) {
     if(issue)return setError(issue);
     setBusy(true);
     try {
-      const data=demo?{...demoSnapshot(),space:next}:await request({op,space:next,delta,scope:saved.scope,revision:saved.revision});
+      const data=demo?{...demoSnapshot(),space:next}:await saveParentChanges(saved,{op,space:next,delta});
       if(demo){
         saveDemo(data);
         if(op==='limits')localStorage.setItem(demoLedgerKey,JSON.stringify(reviewKey(readLedger(false,demoLedgerKey),next)));
@@ -324,6 +345,14 @@ export function ParentDashboard({demo}:{demo:boolean}) {
       setStatus(status==='allowed'?{approved:id}:'Request denied.');
     } catch(e){ setError(e instanceof Error?e.message:'Could not save your decision.'); }
     finally { setBusy(false); }
+  }
+  async function signOut(){
+    if(busy)return;
+    setBusy(true);
+    try{
+      if(!demo)await request({op:'logout'});
+      window.location.replace('/');
+    }catch{setError('Could not sign out. Try again.');setBusy(false);}
   }
   function selectedCents(){
     if(amount===-1&&!/^\d+(\.\d{1,2})?$/.test(custom))return NaN;
@@ -366,11 +395,15 @@ export function ParentDashboard({demo}:{demo:boolean}) {
       <motion.div className="gp-stack" key={String(setup)+tab} initial="hidden" animate="show"
         variants={{show:{transition:{staggerChildren:.055}}}}>
         <motion.div variants={rise} className="gp-heading">
-          <div className="gp-label">{space?space.parent+' · Parent':'Parent dashboard'}</div>
+          <div className="gp-between">
+            <div className="gp-label">{space?space.parent+' · Parent':'Parent dashboard'}</div>
+            <button className="gp-signout" disabled={busy} onClick={signOut}><LogOut size={16}/>{demo?'Exit demo':'Sign out'}</button>
+          </div>
           <h1>{heading}</h1>
         </motion.div>
         {space && tab==='Overview'? <>
           {notice}
+          <Updates space={space} book={book} activity={saved.activity}/>
           {book.requests.filter(r=>r.status==='pending').map(r=><Panel key={r.id}>
             <h2>{space.name} requested {currency(r.cents/100)} in {r.symbol}</h2>
             <p>{r.reasons.map(reason=>reason.replace('your Key','the Key').replace('Your limit','The limit').replace('You have',space.name+' has')).join(' ')}</p>

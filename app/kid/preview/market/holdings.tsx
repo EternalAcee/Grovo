@@ -6,7 +6,7 @@ import { bySymbol, palette, money, pct, signed, periodName, type Period } from '
 import { type Feed, dates } from './feed';
 import { Line, Logo } from './art';
 import { limits, portfolio, withShares, type Ledger } from './portfolio';
-import { Change, Timebar, Toggle } from './explore';
+import { Change, Timebar } from './explore';
 import { Requests } from './orders';
 
 type Totals=ReturnType<typeof portfolio>;
@@ -73,7 +73,6 @@ export function HoldingsPage({family,book,data,view,start}:{start:(symbol:string
   const {value,delta,change,chart}=totals;
   return <div className="mx-portfolio">
     <h1>My Money Portfolio</h1>
-    <Toggle practice={false}/>
     <Requests book={book} view={view}/>
     <Timebar all range={range} pick={pick}/>
     <section className="gl-balance mx-summary">

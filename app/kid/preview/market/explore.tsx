@@ -15,14 +15,20 @@ export function Timebar({range,pick,all=false}:{range:Period;pick:(r:Period)=>vo
     {periods.slice(0,all?5:4).map(p=><button key={p} aria-pressed={range===p} onClick={()=>pick(p)}>{p}</button>)}
   </div>
 }
-export function Toggle({practice,select}:{practice:boolean;select?:(p:boolean)=>void}){
+export function Toggle({practice,select}:{practice:boolean;select:(p:boolean)=>void}){
   return <div className="gl-segments" role="group" aria-label="Portfolio mode">
-    <button disabled={!select} title={select?undefined:'Practice portfolio is coming later'} aria-pressed={practice} onClick={()=>select?.(true)}>Practice</button>
-    <button aria-pressed={!practice} onClick={()=>select?.(false)}>Money</button>
+    <button aria-pressed={practice} onClick={()=>select(true)}>Practice</button>
+    <button aria-pressed={!practice} onClick={()=>select(false)}>Money</button>
   </div>
 }
-export function Explore({data,open,query,search,category,pick}:{data:Feed;open:(s:string)=>void;query:string;search:(s:string)=>void;category:string;pick:(s:string)=>void}){
+export function Explore({data,open,query,search,category,pick,interests=[]}:{interests?:string[];data:Feed;open:(s:string)=>void;query:string;search:(s:string)=>void;category:string;pick:(s:string)=>void}){
+  const matches:Record<string,string[]>={
+    Games:['NVDA','MSFT'], 'Phones & gadgets':['AAPL','MSFT'], 'Shows & movies':['NFLX','AMZN'],
+    Food:['MCD'], Shopping:['AMZN'], Cars:['TSLA'],
+  };
+  const relevant=new Set(interests.flatMap(i=>matches[i]??[]));
   const filtered=assets.filter(a=>(category==='All'||a.industry===(category==='More'?'Funds':category))&&[a.name,a.industry,a.caption,a.symbol].join(' ').toLowerCase().includes(query.toLowerCase().trim()));
+  filtered.sort((a,b)=>Number(relevant.has(b.symbol))-Number(relevant.has(a.symbol)));
   return <>
     <div className="mx-between mx-title"><h1>Explore</h1>{data.simulated&&<small>Demo data</small>}</div>
     <label className="mx-search"><Search size={20}/><input value={query} onChange={e=>search(e.target.value)} aria-label="Search companies" placeholder="Search companies, tickers, industries…"/>

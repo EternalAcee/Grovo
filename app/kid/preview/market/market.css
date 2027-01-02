@@ -221,3 +221,5 @@
 .mx-actions .mx-outline {width:auto}
 .mx-actions .mx-primary {flex:1}
 @media(max-width:475px){.mx-actions {flex-direction:column-reverse}.mx-actions .mx-outline {width:100%}}
+.mx-history summary {cursor:pointer;color:var(--deep);padding:10px 0;font-size:.92rem;font-weight:800}
+.mx-history .mx-ticket {width:100%;margin-bottom:8px}

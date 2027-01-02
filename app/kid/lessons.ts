@@ -71,7 +71,7 @@ const investing: Entry[] = [
     ['What can move a stock price?', ['The same thing every day', 'Buyers and sellers reacting to news', 'A promise that it never falls'], 1, 'News can change the prices buyers and sellers are willing to accept.']],
   ['risk', 'Risk and reward',
     ['Returns can go both ways', '🚀 ⬇️', 'An investment can gain value or lose value. Risk is the chance that the outcome will be worse than you hoped.'],
-    ['Think about possible losses', '🧠 ⚖️', 'Before practicing an investment, look at what might go well and what might go wrong. A bigger possible gain can come with a bigger possible loss.'],
+    ['Think about possible losses', '🧠 ⚖️', 'Before making an investment, look at what might go well and what might go wrong. A bigger possible gain can come with a bigger possible loss.'],
     ['What does risk mean here?', ['Every investment becomes worth more', 'You can always get your money back', 'You could end up with less than you invested'], 2, 'The possibility of losing value is part of investing risk.']],
   ['diversify', 'Spread out risk',
     ['One basket or several?', '🧺 🥚', 'Putting all your money into one company ties your results to that one company. If it struggles, there is nothing else in your portfolio to balance it out.'],
@@ -93,10 +93,10 @@ const investing: Entry[] = [
     ['Why fees matter', '🧾 🪙', 'Some investments or services charge a fee. The money you pay in fees reduces the amount you keep.'],
     ['Compare the dollars', '🔍 🧮', 'If two services do the same job, paying a $2 fee instead of a $1 fee costs an extra dollar each time. Small differences can add up.'],
     ['You earn $5 and pay a $1 fee. What do you keep?', ['$6', '$4', '$5'], 1, 'After the $1 fee, $4 of the $5 is left.']],
-  ['plan', 'Build a practice plan',
+  ['plan', 'Build an investing plan',
     ['Write down your idea', '📝 🎯', 'Before trying an investment, write down what you expect, how much virtual money you can use, and what could go wrong.'],
-    ['Review what happened', '📔 📈', 'Look at your results later and compare them with your original reason. You can learn something whether the practice investment goes up or down.'],
-    ['What is worth reviewing after a practice investment?', ['Your original reason and what actually happened', 'Only the company logo', 'Whether someone else made more'], 0, 'Comparing your reason with the result helps you learn and improve your choices.']],
+    ['Review what happened', '📔 📈', 'Look at your results later and compare them with your original reason. You can learn something whether the demo investment goes up or down.'],
+    ['What is worth reviewing after a demo investment?', ['Your original reason and what actually happened', 'Only the company logo', 'Whether someone else made more'], 0, 'Comparing your reason with the result helps you learn and improve your choices.']],
 ];
 
 export const tracks: Track[] = ['Money', 'Investing'];

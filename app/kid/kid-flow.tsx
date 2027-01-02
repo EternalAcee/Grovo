@@ -19,7 +19,7 @@ const interests = [
 
 const headlines = ['What should we call you?', 'What are you saving for?', 'What do you love?'];
 const subtitles = [
-  'We use this to personalize your lessons. Only your family sees it.',
+  'We use this to personalize your lessons. Choose a name you like.',
   'Choose a goal so the lessons fit what you are saving for.',
   'We’ll start you with companies behind things you already use. Pick as many as you like.',
 ];
@@ -36,7 +36,7 @@ const stages = ['', '#name', '#goal', '#interests', '#ready', '#dashboard'];
 const draftPrefix = 'grovo-onboarding:';
 const intro = [
   { icon: Sparkles, title: 'Learn in small steps', detail: 'Short lessons with real companies.' },
-  { icon: Dumbbell, title: 'Practice with virtual money', detail: 'Try ideas with no real money at risk.' },
+  { icon: Dumbbell, title: 'Invest with demo money', detail: 'Try ideas with no real money at risk.' },
   { icon: ShieldCheck, title: 'Money Mode, with family limits', detail: 'A parent sets the limits. Inside them, you decide.' },
 ];
 
@@ -76,7 +76,7 @@ function KidHeader() {
   return <header className="kp-header"><div className="kp-header-inner"><Brand /></div></header>;
 }
 
-export function KidFlow() {
+export function KidFlow({returning=false}:{returning?:boolean}) {
   const [stage, setStage] = useState(0);
   const [direction, setDirection] = useState(1);
   const [email, setEmail] = useState('');
@@ -118,16 +118,22 @@ export function KidFlow() {
   useEffect(() => {
     let generation = 0;
     let active = true;
-    async function restore() {
+    async function restore(initial?:boolean | PopStateEvent) {
       const run = ++generation;
       const hash = window.location.hash;
       const wanted = hash.startsWith('#dashboard/') ? 5 : stages.indexOf(hash);
-      if (wanted <= 0) { show(0); setLoading(false); return; }
+      const resume = initial === true && returning && !hash;
+      if (wanted <= 0 && !resume) { show(0); setLoading(false); return; }
       setLoading(!cache.current);
       try {
         const value = cache.current ?? await requestSpace({ op: 'load' });
         if (!active || run !== generation) return;
         if (!cache.current) applySpace(value);
+        if (resume) {
+          if (value.profile) navigate(5, true);
+          else show(0);
+          return;
+        }
         const saved = currentDraft.current;
         const next = wanted === 5 && value.profile ? 5 : Math.min(wanted, nextIncomplete(saved));
         if (next === wanted) show(next);
@@ -140,7 +146,7 @@ export function KidFlow() {
         if (active && run === generation) setLoading(false);
       }
     }
-    void restore();
+    void restore(true);
     window.addEventListener('popstate', restore);
     return () => { active = false; window.removeEventListener('popstate', restore); };
   }, []);
@@ -206,6 +212,7 @@ export function KidFlow() {
       const saved = await requestSpace({ op: 'finish', profile, scope: space.scope });
       cache.current = saved;
       setSpace(saved);
+      try { sessionStorage.removeItem(draftPrefix + space.scope); } catch {}
       if (window.location.hash === start) navigate(5);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save your profile. Try again.');

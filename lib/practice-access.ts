@@ -44,6 +44,14 @@ export function signCookie(challenge: string, code: string) {
   return createHmac('sha256', secret).update(`${challenge}:${code}`).digest('hex');
 }
 
+export const parentCookie = 'grovo_parent_space';
+
+export function readParentSession() {
+  const [owner, proof, extra] = (cookies().get(parentCookie)?.value ?? '').split('.');
+  if (!owner || !proof || extra !== undefined || proof !== signCookie('parent-session', owner)) return null;
+  return owner;
+}
+
 // A kid session only selects an existing practice portfolio. It never verifies a parent.
 const kidCookie = 'grovo_kid_space';
 

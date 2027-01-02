@@ -45,7 +45,7 @@ export function Review({pending,simulated,family,book,asset,quote,practice,back,
     </div>:problem?<p className="mx-loss" role="alert">{problem}</p>:null}
     {locked?<><button className="mx-primary" onClick={ticket.status==='denied'?back:portfolio}>{ticket.status==='denied'?'Back to company':'View portfolio'}</button>
       {ticket.status==='pending'&&parent&&<button className="mx-link" onClick={parent}>Preview James’s requests <ArrowRight size={16}/></button>}</>
-      :practiced?<div className="mx-notice allowed" role="status"><strong>Practice complete</strong><p>Your Money balance and Key stayed the same.</p><button onClick={back} className="mx-link">Back</button></div>
+      :practiced?<div className="mx-notice allowed" role="status"><strong>Practice complete</strong><p>This was a preview. Nothing was added to your portfolio.</p><button onClick={back} className="mx-link">Back to company</button></div>
       :<div className="mx-actions">
         {outside&&<button className="mx-outline" onClick={back}>Ignore</button>}
         <motion.button whileTap={{scale:.98}} className="mx-primary" disabled={!!problem||pending} onClick={()=>practice?show(true):submit(order,covered?undefined:ticket?.id)}>
@@ -74,10 +74,20 @@ export function ParentReview({book,decide,back,family}:{book:Ledger;decide:(id:s
 }
 
 export function Requests({book,view}:{book:Ledger;view:(id:string)=>void}){
-  return <>{[...book.requests].reverse().map(r=>{
+  const newest=[...book.requests].reverse();
+  const current=newest.filter(r=>r.status!=='used' && r.status!=='denied');
+  const history=newest.filter(r=>r.status==='used'||r.status==='denied');
+  const row=(r:Ticket)=>{
     const Icon={covered:CheckCircle2,pending:Clock3,allowed:CheckCircle2,denied:XCircle,used:ShieldCheck}[r.status];
     return <button key={r.id} className={'gl-card mx-ticket '+r.status} onClick={()=>view(r.id)}>
       <Icon size={22}/><span><strong>{money(r.cents/100)} in {bySymbol[r.symbol].name}</strong><small>{r.status==='covered'?'Key updated · Review investment':r.status==='used'?'Investment confirmed':r.status==='allowed'?'Approved once · Confirm investment':r.status==='pending'?'Waiting for your parent':'Denied · No money spent'}</small></span><ArrowRight size={17}/>
     </button>
-  })}</>
+  };
+  return <>
+    {current.map(row)}
+    {history.length>0&&<details className="mx-history">
+      <summary>Past requests ({history.length})</summary>
+      {history.map(row)}
+    </details>}
+  </>;
 }

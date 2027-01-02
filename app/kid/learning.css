@@ -130,7 +130,7 @@
   background: linear-gradient(123deg, #205c58, var(--deep)); color: #fff;
   padding: clamp(17px, 2.7vw, 25px); box-shadow: 0 10px 24px #164e4d21;
 }
-.gl-balance[data-mode=Practice] { min-height: 0; padding-block: clamp(14px, 2vw, 19px); }
+.gl-return {margin-top:4px;font-size:.83rem;color:#e5f4ed;line-height:1.5;font-weight:700}
 .gl-balance::before {
   content: ''; position: absolute; inset: -78px -65px auto auto; width: 233px; aspect-ratio: 1;
   border-radius: 50%; border: 1px solid #d4f1e74d; box-shadow: 0 0 0 23px #d4f1e717, 0 0 0 46px #d4f1e71a;

@@ -82,7 +82,7 @@ export default function Market({empty,initial,simulated=false,child}:{empty:bool
   const [page,symbol,id]=screen.split('/');
   const ticket=book.requests.find(r=>r.id===id&&r.symbol===symbol);
   const asset=Object.hasOwn(bySymbol,symbol)?bySymbol[symbol]:undefined;
-  const isReview=page==='review'&&!!asset&&(!id||id==='holding'||!!ticket);
+  const isReview=page==='review'&&!!asset&&(!id||id==='holding'||id==='practice'||!!ticket);
   const reviewId=isReview && !ticket?.reviewClosed && (ticket?.status==='allowed'||ticket?.status==='pending')?ticket.id:undefined;
   function leaveReview(){
     if(!reviewId||empty||busy.current)return;
@@ -221,17 +221,10 @@ export default function Market({empty,initial,simulated=false,child}:{empty:bool
   const profile=account?account.profile:snapshot?demoProfile(snapshot):null;
   const activity=withResearch(account?.activity??snapshot?.activity??[],book);
   if(page==='home'||page==='learn'){
-    const {cash}=limits(family,book);
+    const {cash,remaining}=limits(family,book);
     const {value}=portfolio(withShares(book.lots,data.daily),data.prices,{},'All');
-    const entries=book.lots.map(lot=>({
-      title:'Invested in '+bySymbol[lot.symbol].name,
-      detail:lot.exception?'One-time permission used':'Demo investment',
-      cash:-lot.cents, invested:lot.cents, date:new Date(lot.at).toISOString()
-    }));
-    if(!account&&entries.length) entries.unshift({title:'Demo money added',detail:'Parent added demo money',
-      cash:cash+book.lots.reduce((sum,l)=>sum+l.cents,0),invested:0,date:entries[0].date});
     return <LearningDashboard initial={account} onUpdate={accept} demo={!empty&&!account} previewTab={page==='learn'?'Learn':'Home'} previewGo={go}
-      previewFunds={{cash,book,entries,marketValue:value===null?undefined:Math.round(value*100)}}/>;
+      previewFunds={{cash,book,remaining,marketValue:value===null?undefined:Math.round(value*100)}}/>;
   }
   return <div className={'gl mx'+(isReview?' gl-reading':'')}>
     {!isReview&&<>
@@ -241,7 +234,7 @@ export default function Market({empty,initial,simulated=false,child}:{empty:bool
           aria-current={(page===name||page==='asset'&&name==='explore')?'page':undefined}>
           <Icon size={21}/><span>{name[0].toUpperCase()+name.slice(1)}</span>
         </motion.button>)}</div>
-        {!empty&&<div className="mx-person"><span>{family.name.slice(0,1)}</span><div><b>{family.name}</b><small>{practice&&page!=='portfolio'?'Practice':'Money'} mode</small></div></div>}
+        {!empty&&<div className="mx-person"><span>{family.name.slice(0,1)}</span><div><b>{family.name}</b><small>{practice&&page==='asset'?'Practice':'Money'} mode</small></div></div>}
       </nav>
     </>}
     <main id="main-content" className="gl-frame gl-main">
@@ -251,10 +244,10 @@ export default function Market({empty,initial,simulated=false,child}:{empty:bool
         {page==='profile'&&profile?<KidProfilePage section={symbol} profile={profile} family={family} parent={account?.parent??family.parent} book={book}
           activity={activity} demo={!account} go={go} saveGoal={saveGoal}/>:
           page==='portfolio'?<HoldingsPage family={family} book={book} data={data} view={view} start={ticker=>{toggle(false);go(ticker?'review/'+ticker+'/holding':'explore')}}/>:
-          page==='asset'&&asset?<Detail asset={asset} family={family} book={book} practice={practice} toggle={toggle} data={data} back={()=>go('explore')} review={()=>go('review/'+symbol)}/>:
-          isReview&&asset?<Review pending={pending} simulated={simulated} family={family} book={book} asset={asset} ticket={ticket} quote={data.prices[symbol]} practice={practice&&!ticket} submit={submit}
-            back={()=>{leaveReview();go(id==='holding'?'portfolio':'asset/'+symbol)}} portfolio={()=>{leaveReview();go('portfolio')}} parent={child||simulated?undefined:()=>go('parent/'+ticket?.id)}/>:
-          <Explore data={data} category={category} pick={pick} query={query} search={search} open={s=>{toggle(empty||!family.active);go('asset/'+s)}}/>}
+          page==='asset'&&asset?<Detail asset={asset} family={family} book={book} practice={practice} toggle={toggle} data={data} back={()=>go('explore')} review={()=>go('review/'+symbol+(practice?'/practice':''))}/>:
+          isReview&&asset?<Review pending={pending} simulated={simulated} family={family} book={book} asset={asset} ticket={ticket} quote={data.prices[symbol]} practice={id==='practice'} submit={submit}
+            back={()=>{leaveReview();toggle(id==='practice');go(id==='holding'?'portfolio':'asset/'+symbol)}} portfolio={()=>{leaveReview();go('portfolio')}} parent={child||simulated?undefined:()=>go('parent/'+ticket?.id)}/>:
+          <Explore interests={profile?.interests} data={data} category={category} pick={pick} query={query} search={search} open={s=>{toggle(empty||!family.active);go('asset/'+s)}}/>}
       </motion.div>
     </main>
   </div>

@@ -119,7 +119,6 @@ function GoalEditor({goal,save}:{goal:string;save:Props['saveGoal']}){
 
 const about=[
   ['Prices','Grovo uses simulated prices and charts. They can move up and down, just like real prices.'],
-  ['Investment practice mode','Try an investment with virtual money. It has no real value and can’t be withdrawn.'],
   ['Money Mode','Invest demo money within the Key your parent sets. No real money changes hands and you don’t buy real shares.'],
   ['Limits','Inside your Key, you can act right away. Outside it, ask your parent for permission. Only a parent can change your limits. Lessons, XP and results never do.'],
 ];

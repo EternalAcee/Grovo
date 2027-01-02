@@ -1,21 +1,29 @@
 # Grovo
 
-This practice-investing demo has separate dashboards for a fictional parent and child. It uses Next.js 14, TypeScript, Tailwind CSS, Framer Motion, and Supabase.
+Grovo lets kids try investing with simulated prices and demo money. A parent sets a Key covering companies, the maximum per order and the monthly limit. A child can ask for a one-time exception. Lessons and badges leave the Key unchanged.
+
+## Try the two dashboards
+
+Open [Eren’s dashboard](https://trygrovo.vercel.app/kid/dashboard?demo=1) and [James’s dashboard](https://trygrovo.vercel.app/parent/dashboard?demo=1) in two tabs of the same browser profile. A fresh private window starts with the default demo. Use fictional details throughout.
+
+1. In Eren’s Explore tab, review $5 in Apple. Check the explanation, then go back without confirming.
+2. Review $5 in Tesla. Ask for permission and switch to James’s Overview.
+3. Choose **Allow once**. Return to Eren and confirm the order. Compare the cash and holdings on both dashboards.
+4. Review another $5 in Tesla. It needs permission again. Check **Profile → My Key** to see the unchanged list.
+
+Try Demo stores fictional activity in that browser. Separate personal spaces use server routes and Supabase. Market prices and trades are simulated throughout.
 
 ## Run locally
 
-Use Node.js 22 and install the locked dependencies with `npm ci`.
+Use Node.js 22 and install the locked dependencies with `npm ci`. For Try Demo, run `npm run dev`, open http://localhost:3000 and choose **Try Demo**.
 
-1. Create a Supabase project for this demo. In its SQL Editor, run the files in `supabase/migrations` in filename order, then run `supabase/seed.sql`.
-2. Copy `.env.example` to `.env.local` and set `SUPABASE_URL` and `SUPABASE_SECRET_KEY`. The server also accepts Vercel’s legacy integration variables `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. Keep the server key out of Git and browser code.
-3. Run `npm run dev` and open `http://localhost:3000`.
+For linked test accounts, use a separate Supabase project.
 
-Choose **Try Demo** to open either dashboard directly. The separate email entry pages also accept the fictional demo addresses they display.
+1. Apply the SQL files under `supabase/migrations` in filename order. The legacy `supabase/seed.sql` is separate from the browser demo.
+2. Copy `.env.example` to `.env.local`. Set `SUPABASE_URL`, a server-only `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) and a stable random `PRACTICE_COOKIE_SECRET` of at least 32 characters. Keep secrets out of Git and browser code.
+3. Restart the server. Use a fictional parent email and the public demo code shown on the sign-in page. Create a space with a different fictional child email, then use that exact email on the Kid page.
+4. Use `npm run typecheck` and `npm run build` to check changes.
 
-The demo opens the seeded James and Eren profiles. In the parent view, create a child’s space for ages 8–16 and set its Key. Demo spaces use a browser-specific session and fictional data.
+## Prototype access
 
-## Personal dashboards
-
-Parents verify their email with a one-time code on new devices. Kids enter the email their parent assigned to an existing practice space. Anyone who knows that email can view the linked practice portfolios. Use fictional child details for this public demo. Kid access never authorizes parent actions.
-
-Use SUPABASE_URL and SUPABASE_ANON_KEY for Supabase Auth. Keep SUPABASE_SECRET_KEY server-only for database access. Set PRACTICE_COOKIE_SECRET to a random value of at least 32 characters. In Auth, enable Email and confirmation, use six digits, and include {{ .Token }} in both Confirm signup and Magic link email templates. The default email provider is for team testing only.
+The parent code is shared and kids enter an email only. Neither verifies who owns an address. Use test identities only. On the same browser profile, choosing the same role resumes its session while the 24-hour cookie is valid. Sign out of each role on shared devices. A one-time approval stays available after leaving review until used, subject to Money Mode being active and enough cash being available.

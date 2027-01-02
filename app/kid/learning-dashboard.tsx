@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDownRight, ArrowLeft, ArrowRight, Award, BookOpen, Building2, CalendarDays, Check, ChevronRight, CircleCheck, ClipboardList, Coins, Compass, Flag, Flame, Gift, GraduationCap, House, Landmark, Layers, ListChecks, Newspaper, PiggyBank, Receipt, Scale, Search, ShieldCheck, ShoppingBasket, Sparkles, Target, Timer, TrendingUp, Umbrella, UserRound, Wallet, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, BookOpen, Building2, CalendarDays, Check, ChevronRight, CircleCheck, ClipboardList, Coins, Compass, Flag, Flame, Gift, GraduationCap, House, Landmark, Layers, ListChecks, Newspaper, PiggyBank, Receipt, Scale, Search, ShieldCheck, ShoppingBasket, Sparkles, Target, Timer, TrendingUp, Umbrella, UserRound, Wallet, X } from 'lucide-react';
 import { Brand } from '@/components/brand';
 import {demoProfile,milestones,recentActivity,withResearch} from './progress';
 import type {Ledger as MarketLedger} from './preview/market/portfolio';
@@ -14,18 +14,8 @@ import { kidSpace, type KidSpace } from './profile';
 import { requestSpace } from './request-space';
 import './learning.css';
 
-type Mode = 'Practice' | 'Money';
 type Run = { lessonId: string; step: 0 | 1 | 2 | 3; choice: number | null; checked: boolean };
 type Attempt = { id: string; at: string };
-type LedgerEntry = {
-  title: string;
-  detail: string;
-  cash: number;
-  invested: number;
-  date: string;
-};
-type Ledger = { entries: LedgerEntry[]; marketValue?: number };
-
 const lessonIcons: Record<string, typeof BookOpen> = {
   needs: ShoppingBasket, saving: PiggyBank, budget: ClipboardList, goals: Target, allowance: Coins,
   compare: Search, tradeoffs: Scale, wait: Timer, emergency: Umbrella, give: Gift,
@@ -49,28 +39,6 @@ function demoSpace(lesson?: Lesson) {
   }
   const settings = snapshot.space!;
   return kidSpace('demo', demoProfile(snapshot), settings, settings.cents, snapshot.activity);
-}
-
-function demoLedger(mode: Mode): Ledger {
-  const now = new Date();
-  const current = now.toISOString();
-  const previous = new Date(now.getFullYear(), now.getMonth() - 1, 1).toISOString();
-  if (mode === 'Practice') return {
-    entries: [
-      { title: 'Practice money added', detail: 'Starting practice money', cash: 10000, invested: 0, date: previous },
-      { title: 'Bought an index fund', detail: 'Practice investment', cash: -1400, invested: 1400, date: previous },
-      { title: 'Bought a fractional share', detail: 'Practice investment', cash: -1000, invested: 1000, date: current },
-    ],
-  };
-  return {
-    entries: [
-      { title: 'Demo money added', detail: 'Parent added demo money', cash: 10000, invested: 0, date: previous },
-      { title: 'Bought an index fund', detail: 'Demo investment', cash: -2400, invested: 2400, date: previous },
-      { title: 'Bought a fractional share', detail: 'Demo investment', cash: -1600, invested: 1600, date: previous },
-      { title: 'One-time permission used', detail: 'Your parent approved this investment', cash: -1800, invested: 1800, date: current },
-    ],
-    marketValue: 8600,
-  };
 }
 
 function attempts(activity: Activity[]): Attempt[] {
@@ -101,46 +69,30 @@ function Progress({ label, value, total }: { label: string; value: number; total
   </div>;
 }
 
-type PreviewFunds = Ledger & { book: MarketLedger; cash: number };
+type PreviewFunds = { book: MarketLedger; cash: number; remaining: number; marketValue?: number };
 
-function MoneyCard({ space, mode, setMode, previewFunds }: { previewFunds?: PreviewFunds; space?: KidSpace; mode: Mode; setMode: (mode: Mode) => void }) {
-  const demo = space?.scope === 'demo';
-  const preview = mode === 'Money' ? previewFunds : undefined;
-  const data: Ledger = preview ?? (demo ? demoLedger(mode) : { entries: [] });
-  const key = space?.key;
-  const paused = mode === 'Money' && key && !key.active;
-  const practice = space?.activity.filter(event => event.kind === 'portfolio').at(-1);
-  const available = mode === 'Money' ? preview?.cash ?? space?.balanceCents ?? 0 :
-    demo ? data.entries.reduce((sum, entry) => sum + entry.cash, 0) : practice?.valueCents ?? 0;
-  const invested = data.entries.reduce((sum, entry) => sum + entry.invested, 0);
-  const now = new Date();
-  const spentThisMonth = data.entries.reduce((sum, entry) => {
-    const date = new Date(entry.date);
-    return (demo ? date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth() : date.getUTCFullYear() === now.getUTCFullYear() && date.getUTCMonth() === now.getUTCMonth())
-      ? sum + entry.invested : sum;
-  }, 0);
-  const balance = mode === 'Practice' && practice
-    ? practice.valueCents
-    : available + (data.marketValue ?? invested);
-  const feed=previewFunds&&mode==='Money'?recentActivity(space?.activity??[],previewFunds.book):null;
-  const activity = [...data.entries].reverse();
-  const recent = demo ? [] : (space?.activity ?? []).filter(event => event.kind !== 'portfolio')
-    .sort((a,b) => Date.parse(b.at) - Date.parse(a.at)).slice(0,4);
-
+function MoneyCard({space,previewFunds}: {previewFunds?:PreviewFunds; space?:KidSpace}) {
+  const key=space?.key;
+  const cash=previewFunds?.cash??space?.balanceCents??0;
+  const book=previewFunds?.book??{lots:[],requests:[]};
+  const invested=book.lots.reduce((sum,lot)=>sum+lot.cents,0);
+  const value=previewFunds?.marketValue??(book.lots.length?undefined:0);
+  const gain=value===undefined?undefined:value-invested;
+  const feed=recentActivity(space?.activity??[],book);
   return <div className="gl-finance">
-    <Segments label="Money mode" options={['Practice', 'Money']} value={mode} onChange={setMode} />
-    <motion.article className="gl-balance" data-mode={mode} key={mode} aria-label={mode + ' portfolio'}
+    <motion.article className="gl-balance" aria-label="Money portfolio"
       initial={{ opacity: 0.92 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
       <div className="gl-balance-top"><h2>Portfolio</h2><small>Demo money</small></div>
-      <p className="gl-total"><span className="sr-only">Total balance </span>{preview && preview.marketValue === undefined ? '—' : money(balance)}</p>
-      <p className="gl-breakdown">{money(paused ? 0 : available)} available to invest <span aria-hidden="true">·</span> {money(invested)} invested</p>
-      {mode === 'Money' && <div className="gl-key">
+      <p className="gl-total"><span className="sr-only">Total balance </span>{value===undefined?'—':money(cash+value)}</p>
+      <p className="gl-breakdown">{money(cash)} cash · {value===undefined?'—':money(value)} in holdings</p>
+      {invested>0 && gain!==undefined && <p className="gl-return">{money(invested)} invested · {gain>0?'+':''}{money(gain)} {gain<0?'loss':gain>0?'gain':'change'} since purchase</p>}
+      <div className="gl-key">
         <ShieldCheck size={17} aria-hidden="true" />
-        {paused ? <span>Money Mode is off. Your parent can turn it on.</span>
-          : key ? <span>Up to {money(key.action * 100)} per action · {money(Math.max(0, key.month * 100 - spentThisMonth))} left this month
+        {key && !key.active ? <span>Money Mode is off. Your parent can turn it on.</span>
+          : key ? <span>Up to {money(key.action * 100)} per action · {money(previewFunds?.remaining ?? key.month * 100)} left this month
             <br />{key.assets.length ? 'Companies allowed: ' + key.assets.join(', ') : 'No companies allowed yet'} · {key.allowance ? money(key.allowance * 100) + ' monthly allowance' : 'Allowance off'}</span>
           : <span>Family limits haven’t been set.</span>}
-      </div>}
+      </div>
     </motion.article>
     <section className="gl-activity">
       <h2>Recent activity</h2>
@@ -149,20 +101,7 @@ function MoneyCard({ space, mode, setMode, previewFunds }: { previewFunds?: Prev
           <span className="gl-tile">{item.amount?<Wallet size={17}/>:item.detail==='Lesson completed'?<BookOpen size={18}/>:<Search size={18}/>}</span>
           <div><strong>{item.title}</strong><p>{item.detail}</p></div>
           <b className="gl-activity-amount">{item.amount}</b>
-        </li>)}</ul>:activity.length || recent.length ? <ul className="gl-card gl-activity-list">{activity.map((item, index) =>
-        <li className="gl-activity-row" key={item.date + ':' + index}>
-          <span className={'gl-tile' + (item.cash > 0 ? ' gl-tile-warm' : '')}>
-            {item.cash > 0 ? <Wallet size={17} aria-hidden="true" /> : <ArrowDownRight size={18} aria-hidden="true" />}
-          </span>
-          <div><strong>{item.title}</strong><p>{item.detail}</p></div>
-          <span className="gl-activity-amount">{item.cash < 0 ? '−' : '+'}{money(Math.abs(item.cash))}</span>
-        </li>)}
-        {recent.map((event,index) => <li className="gl-activity-row" key={event.at + index}>
-          <span className="gl-tile">{event.kind === 'lesson' ? <BookOpen size={18} /> : <Search size={18} />}</span>
-          <div><strong>{event.kind === 'lesson' ? event.topic : event.company}</strong>
-            <p>{event.kind === 'lesson' ? 'Lesson completed' : 'Company researched'}</p></div>
-        </li>)}
-      </ul> : <p className="gl-card gl-empty">No activity yet</p>}
+        </li>)}</ul>:<p className="gl-card gl-empty">No activity yet</p>}
     </section>
   </div>;
 }
@@ -181,20 +120,29 @@ function Wins({earned,open}:{earned:ReturnType<typeof milestones>['badges'];open
   </section>;
 }
 
-function Home({ space, name, results, mode, setMode, start, previewFunds,openWins }: {
+function Home({ space, name, results, start, previewFunds,openWins }: {
   openWins?:()=>void;
   previewFunds?: PreviewFunds;
-  space?: KidSpace; name: string; results: Attempt[]; mode: Mode; setMode: (next: Mode) => void; start: (lesson: Lesson) => void;
+  space?: KidSpace; name: string; results: Attempt[]; start: (lesson: Lesson) => void;
 }) {
   const completed = new Set(results.map(attempt => attempt.id));
   const day = new Date().toISOString().slice(0,10);
   const earlier = new Set(results.filter(result => result.at.slice(0,10) < day).map(result => result.id));
-  const suggested = lessons.find(lesson => !completed.has(lesson.id));
-  const current = lessons.find(lesson => !earlier.has(lesson.id)) ?? lessons[0];
+  const goal = space?.profile?.goal;
+  const priorities:Record<string,string[]> = {
+    'My dream trip':['goals','budget','saving'], 'My first $1,000':['saving','goals','allowance'],
+    'College':['timeline','goals','saving'], 'Buy an asset':['company','stock','risk'],
+    'A new bike':['compare','saving','tradeoffs'], 'A new phone/game setup':['wait','compare','budget'],
+  };
+  const focus=goal ? priorities[goal]??['goals','budget'] : [];
+  const ordered=[...lessons].sort((a,b)=>(focus.includes(a.id)?focus.indexOf(a.id):99)-(focus.includes(b.id)?focus.indexOf(b.id):99));
+  const suggested = ordered.find(lesson => !completed.has(lesson.id));
+  const current = ordered.find(lesson => !earlier.has(lesson.id)) ?? ordered[0];
   const today = results.some(result => result.id === current.id && result.at.slice(0,10) === day);
-  const streak = activitySummary(space?.activity ?? results.map(result => ({kind:'lesson',topic:result.id,at:result.at}))).streak;
   const book=previewFunds?.book??{lots:[],requests:[]};
-  const wins=milestones(withResearch(space?.activity??[],book),book).badges.filter(b=>b.earned);
+  const activity=withResearch(space?.activity ?? results.map(result=>({kind:'lesson' as const,topic:result.id,at:result.at})),book);
+  const {streak}=activitySummary(activity);
+  const wins=milestones(activity,book).badges.filter(b=>b.earned);
 
   return <div className="gl-home">
     <div className="gl-greeting">
@@ -205,7 +153,7 @@ function Home({ space, name, results, mode, setMode, start, previewFunds,openWin
       </div>
     </div>
     <div className="gl-home-grid">
-      <MoneyCard previewFunds={previewFunds} space={space} mode={mode} setMode={setMode} />
+      <MoneyCard previewFunds={previewFunds} space={space} />
       <div className="gl-learning-home">
         <article className="gl-today">
           <span className="gl-target" aria-hidden="true">🎯</span>
@@ -346,7 +294,6 @@ export function LearningDashboard({ initial, demo = false, previewName = '', pre
   const name = space?.profile?.name ?? previewName;
   const [view, setView] = useState<'Home' | 'Learn'>(previewTab ?? 'Home');
   useEffect(() => { if (previewTab) { setView(previewTab); setRun(null); } }, [previewTab]);
-  const [mode, setMode] = useState<Mode>('Money');
   const [track, setTrack] = useState<Track>('Money');
   const [previewResults, setPreviewResults] = useState<Attempt[]>([]);
   const results = space ? attempts(space.activity) : previewResults;
@@ -451,7 +398,7 @@ export function LearningDashboard({ initial, demo = false, previewName = '', pre
       {run && lesson ? <LessonScreen key={run.lessonId} lesson={lesson} run={run} setRun={changeStep}
         saving={saving} error={error} finish={finish} retry={() => start(lesson)} exit={() => navigate('Learn')} next={nextLesson} /> :
         <motion.div key={view} initial={{ opacity: 0.96, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-          {view === 'Home' ? <Home openWins={()=>previewGo?.('profile/wins')} previewFunds={previewFunds} space={space} name={name} results={results} mode={mode} setMode={setMode} start={start} />
+          {view === 'Home' ? <Home openWins={()=>previewGo?.('profile/wins')} previewFunds={previewFunds} space={space} name={name} results={results} start={start} />
             : <Learn weeklyGoal={space?.key.lessons} track={track} setTrack={setTrack} results={results} start={start} />}
         </motion.div>}
     </main>
