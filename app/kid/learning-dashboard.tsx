@@ -99,13 +99,16 @@ function Progress({ label, value, total }: { label: string; value: number; total
   </div>;
 }
 
-function MoneyCard({ space, mode, setMode }: { space?: KidSpace; mode: Mode; setMode: (mode: Mode) => void }) {
+type PreviewFunds = Ledger & { cash: number };
+
+function MoneyCard({ space, mode, setMode, previewFunds }: { previewFunds?: PreviewFunds; space?: KidSpace; mode: Mode; setMode: (mode: Mode) => void }) {
   const demo = space?.scope === 'demo';
-  const data: Ledger = demo ? demoLedger(mode) : { entries: [] };
+  const preview = demo && mode === 'Money' ? previewFunds : undefined;
+  const data: Ledger = preview ?? (demo ? demoLedger(mode) : { entries: [] });
   const key = space?.key;
   const paused = mode === 'Money' && key && !key.active;
   const practice = space?.activity.filter(event => event.kind === 'portfolio').at(-1);
-  const available = mode === 'Money' ? space?.balanceCents ?? 0 :
+  const available = mode === 'Money' ? preview?.cash ?? space?.balanceCents ?? 0 :
     demo ? data.entries.reduce((sum, entry) => sum + entry.cash, 0) : practice?.valueCents ?? 0;
   const invested = data.entries.reduce((sum, entry) => sum + entry.invested, 0);
   const now = new Date();
@@ -126,7 +129,7 @@ function MoneyCard({ space, mode, setMode }: { space?: KidSpace; mode: Mode; set
     <motion.article className="gl-balance" data-mode={mode} key={mode} aria-label={mode + ' portfolio'}
       initial={{ opacity: 0.92 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }}>
       <div className="gl-balance-top"><h2>Portfolio</h2><small>Demo money</small></div>
-      <p className="gl-total"><span className="sr-only">Total balance </span>{money(balance)}</p>
+      <p className="gl-total"><span className="sr-only">Total balance </span>{preview && preview.marketValue === undefined ? '—' : money(balance)}</p>
       <p className="gl-breakdown">{money(paused ? 0 : available)} available to invest <span aria-hidden="true">·</span> {money(invested)} invested</p>
       {mode === 'Money' && <div className="gl-key">
         <ShieldCheck size={17} aria-hidden="true" />
@@ -173,7 +176,8 @@ function Wins({ earned }: { earned: { icon: typeof Award; title: string; style: 
   </section>;
 }
 
-function Home({ space, name, results, mode, setMode, start }: {
+function Home({ space, name, results, mode, setMode, start, previewFunds }: {
+  previewFunds?: PreviewFunds;
   space?: KidSpace; name: string; results: Attempt[]; mode: Mode; setMode: (next: Mode) => void; start: (lesson: Lesson) => void;
 }) {
   const completed = new Set(results.map(attempt => attempt.id));
@@ -198,7 +202,7 @@ function Home({ space, name, results, mode, setMode, start }: {
       </div>
     </div>
     <div className="gl-home-grid">
-      <MoneyCard space={space} mode={mode} setMode={setMode} />
+      <MoneyCard previewFunds={previewFunds} space={space} mode={mode} setMode={setMode} />
       <div className="gl-learning-home">
         <article className="gl-today">
           <span className="gl-target" aria-hidden="true">🎯</span>
@@ -326,14 +330,17 @@ function LessonScreen({ lesson, run, setRun, finish, retry, exit, next, saving, 
   </section>;
 }
 
-export function LearningDashboard({ initial, demo = false, previewName = '' }: {
+export function LearningDashboard({ initial, demo = false, previewName = '', previewTab, previewGo, previewFunds }: {
+  previewFunds?: PreviewFunds;
   initial?: KidSpace; demo?: boolean; previewName?: string;
+  previewTab?: 'Home' | 'Learn'; previewGo?: (page: string) => void;
 }) {
   const [space, setSpace] = useState(initial);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const name = space?.profile?.name ?? previewName;
-  const [view, setView] = useState<'Home' | 'Learn'>('Home');
+  const [view, setView] = useState<'Home' | 'Learn'>(previewTab ?? 'Home');
+  useEffect(() => { if (previewTab) { setView(previewTab); setRun(null); } }, [previewTab]);
   const [mode, setMode] = useState<Mode>('Money');
   const [track, setTrack] = useState<Track>('Money');
   const [previewResults, setPreviewResults] = useState<Attempt[]>([]);
@@ -377,6 +384,7 @@ export function LearningDashboard({ initial, demo = false, previewName = '' }: {
   }
 
   function navigate(next: 'Home' | 'Learn') {
+    previewGo?.(next.toLowerCase());
     setView(next);
     setRun(null);
     scrollTop();
@@ -426,9 +434,9 @@ export function LearningDashboard({ initial, demo = false, previewName = '' }: {
     <header className="gl-header"><div className="gl-frame"><Brand /></div></header>
     {!run && <nav className="gl-nav" aria-label="Kid dashboard"><div className="gl-nav-inner">
       {tabs.map(({ label, icon: Icon }) => {
-        const enabled = label === 'Home' || label === 'Learn';
+        const enabled = label === 'Home' || label === 'Learn' || (!!previewGo && label !== 'Profile');
         return <motion.button type="button" key={label} disabled={!enabled} aria-current={label === view ? 'page' : undefined}
-          onClick={() => { if (enabled) navigate(label); }} whileTap={enabled ? { scale: 0.96 } : undefined}>
+          onClick={() => { if (label === 'Home' || label === 'Learn') navigate(label); else if (enabled) previewGo?.(label.toLowerCase()); }} whileTap={enabled ? { scale: 0.96 } : undefined}>
           <Icon size={21} aria-hidden="true" /><span>{label}</span>
         </motion.button>;
       })}
@@ -437,7 +445,7 @@ export function LearningDashboard({ initial, demo = false, previewName = '' }: {
       {run && lesson ? <LessonScreen key={run.lessonId} lesson={lesson} run={run} setRun={changeStep}
         saving={saving} error={error} finish={finish} retry={() => start(lesson)} exit={() => navigate('Learn')} next={nextLesson} /> :
         <motion.div key={view} initial={{ opacity: 0.96, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}>
-          {view === 'Home' ? <Home space={space} name={name} results={results} mode={mode} setMode={setMode} start={start} />
+          {view === 'Home' ? <Home previewFunds={previewFunds} space={space} name={name} results={results} mode={mode} setMode={setMode} start={start} />
             : <Learn weeklyGoal={space?.key.lessons} track={track} setTrack={setTrack} results={results} start={start} />}
         </motion.div>}
     </main>
